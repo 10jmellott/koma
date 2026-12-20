@@ -1,8 +1,8 @@
 <template>
   <div>
-    <!-- Unified Sticky Koma Brand Bar -->
+    <!-- Mobile Sticky Koma Brand Bar (hidden on desktop where the left rail hosts brand & theme) -->
     <header
-      class="px-page-margin h-14 flex items-center justify-between gap-gutter-sm border-b border-outline-variant bg-surface/95 backdrop-blur-sm sticky top-0 z-20"
+      class="koma-mobile-bar px-page-margin h-14 flex items-center justify-between gap-gutter-sm border-b border-outline-variant bg-surface/95 backdrop-blur-sm sticky top-0 z-20"
     >
       <div class="flex items-center gap-gutter-sm min-w-0">
         <button
@@ -45,30 +45,46 @@
       </div>
     </header>
 
-    <!-- Consistent Page Title & Context Row -->
+    <!-- Consistent Page Title & Context Row (primary editorial header on desktop) -->
     <div
       v-if="title || $slots.actions"
-      class="px-page-margin pt-gutter-lg pb-gutter-xs flex items-center justify-between gap-gutter-md panel-enter"
+      class="koma-main-inner"
     >
-      <div v-if="title" class="flex flex-col min-w-0">
-        <component
-          :is="headingTag"
-          class="font-headline text-on-surface truncate"
-          :class="headingTag === 'h1' ? 'text-headline-lg' : 'text-headline-md'"
-        >
-          {{ title }}
-        </component>
-        <span
-          v-if="subtitle"
-          class="text-on-surface-variant truncate"
-          :class="monoSubtitle ? 'font-mono text-mono-sm tabular-nums' : 'font-body text-body-sm'"
-        >
-          {{ subtitle }}
-        </span>
-      </div>
+      <div
+        class="koma-page-header pt-gutter-lg pb-gutter-xs flex items-center justify-between gap-gutter-md panel-enter"
+      >
+        <div class="flex items-center gap-gutter-md min-w-0">
+          <button
+            v-if="showBack"
+            type="button"
+            :aria-label="backLabel"
+            class="koma-desktop-back group items-center justify-center w-9 h-9 rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:bg-surface-container active:scale-90 transition-all duration-state-change ease-state-change shrink-0"
+            @click="handleBack"
+          >
+            <KomaIcon name="arrow_back" size-class="text-title-md transition-transform duration-state-change group-hover:-translate-x-0.5" />
+          </button>
 
-      <div v-if="$slots.actions" class="flex items-center gap-gutter-xs shrink-0">
-        <slot name="actions" />
+          <div v-if="title" class="flex flex-col min-w-0">
+            <component
+              :is="headingTag"
+              class="font-headline text-on-surface truncate"
+              :class="headingTag === 'h1' ? 'koma-page-title' : 'koma-page-title-sm'"
+            >
+              {{ title }}
+            </component>
+            <span
+              v-if="subtitle"
+              class="text-on-surface-variant truncate"
+              :class="monoSubtitle ? 'font-mono text-mono-sm tabular-nums' : 'font-body text-body-sm'"
+            >
+              {{ subtitle }}
+            </span>
+          </div>
+        </div>
+
+        <div v-if="$slots.actions" class="flex items-center gap-gutter-xs shrink-0">
+          <slot name="actions" />
+        </div>
       </div>
     </div>
   </div>

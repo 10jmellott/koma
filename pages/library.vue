@@ -5,21 +5,21 @@
         <NuxtLink
           to="/downloads"
           aria-label="Offline downloads"
-          class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:bg-surface-container active:scale-95 transition-all duration-state-change ease-state-change"
+          class="koma-mobile-only inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:bg-surface-container active:scale-95 transition-all duration-state-change ease-state-change"
         >
           <KomaIcon name="download_for_offline" size-class="text-title-md" />
         </NuxtLink>
         <NuxtLink
           to="/insights"
           aria-label="Private reading insights"
-          class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:bg-surface-container active:scale-95 transition-all duration-state-change ease-state-change"
+          class="koma-mobile-only inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:bg-surface-container active:scale-95 transition-all duration-state-change ease-state-change"
         >
           <KomaIcon name="bar_chart" size-class="text-title-md" />
         </NuxtLink>
       </template>
     </KomaTopBar>
 
-    <main class="px-page-margin pt-gutter-md flex flex-col gap-gutter-lg">
+    <main class="koma-main-inner pt-gutter-md flex flex-col gap-gutter-lg">
       <KomaTabs
         v-model="activeTab"
         :tabs="libraryTabs"
@@ -33,7 +33,7 @@
           key="recent"
           role="tabpanel"
           aria-labelledby="tab-recent"
-          class="flex flex-col gap-gutter-sm"
+          class="flex flex-col gap-gutter-md"
         >
           <KomaEmptyState
             v-if="!paginatedRecentList.length"
@@ -52,55 +52,57 @@
           </KomaEmptyState>
 
           <template v-else>
-            <div
-              v-for="(item, idx) in paginatedRecentList"
-              :key="item.mangaId"
-              :style="{ '--stagger-index': idx }"
-              class="stagger-item group koma-card-hover rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-sm pr-gutter-md hover:bg-surface-container-low hover:border-outline/60"
-            >
-              <NuxtLink
-                :to="`/manga/${item.mangaId}`"
-                class="flex items-stretch gap-gutter-md min-w-0 flex-1"
+            <div class="koma-card-grid">
+              <div
+                v-for="(item, idx) in paginatedRecentList"
+                :key="item.mangaId"
+                :style="{ '--stagger-index': idx }"
+                class="stagger-item group koma-card-hover h-full rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-sm pr-gutter-md hover:bg-surface-container-low hover:border-outline/60"
               >
-                <KomaCoverImage
-                  :src="item.coverUrl"
-                  :alt="`${item.mangaTitle} cover`"
-                  container-class="w-20 min-h-[112px] border-r border-outline-variant"
-                />
-                <div class="py-gutter-sm flex flex-col justify-between gap-gutter-xs min-w-0 flex-1">
-                  <div class="flex flex-col gap-gutter-xs min-w-0">
-                    <h3 class="font-title text-title-sm text-on-surface line-clamp-2 group-hover:text-primary transition-colors duration-state-change">
-                      {{ item.mangaTitle }}
-                    </h3>
-                    <span class="font-body text-body-sm text-on-surface-variant truncate">
-                      {{ buildRecentSubtitle(item) }}
-                    </span>
-                  </div>
-
-                  <div class="flex flex-wrap items-center gap-1">
-                    <KomaRatingBadge :rating="resolveProgressRating(item)" />
-                    <span
-                      v-for="tag in item.genres.slice(0, 2)"
-                      :key="tag"
-                      class="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant"
-                    >
-                      {{ tag }}
-                    </span>
-                  </div>
-                </div>
-              </NuxtLink>
-
-              <div class="py-gutter-sm self-center flex flex-col items-end gap-gutter-xs shrink-0">
                 <NuxtLink
-                  :to="`/read/${item.chapterId}`"
-                  class="inline-flex items-center rounded-full bg-primary border border-primary text-on-primary px-gutter-sm py-1 font-label text-label-sm hover:bg-primary-container hover:border-primary-container active:scale-95 transition-all duration-state-change"
-                  @click="setActiveReaderMangaId(item.mangaId)"
+                  :to="`/manga/${item.mangaId}`"
+                  class="flex items-stretch gap-gutter-md min-w-0 flex-1"
                 >
-                  Resume
+                  <KomaCoverImage
+                    :src="item.coverUrl"
+                    :alt="`${item.mangaTitle} cover`"
+                    container-class="w-20 min-h-[112px] border-r border-outline-variant"
+                  />
+                  <div class="py-gutter-sm flex flex-col justify-between gap-gutter-xs min-w-0 flex-1">
+                    <div class="flex flex-col gap-gutter-xs min-w-0">
+                      <h3 class="font-title text-title-sm text-on-surface line-clamp-2 group-hover:text-primary transition-colors duration-state-change">
+                        {{ item.mangaTitle }}
+                      </h3>
+                      <span class="font-body text-body-sm text-on-surface-variant truncate">
+                        {{ buildRecentSubtitle(item) }}
+                      </span>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1">
+                      <KomaRatingBadge :rating="resolveProgressRating(item)" />
+                      <span
+                        v-for="tag in item.genres.slice(0, 2)"
+                        :key="tag"
+                        class="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant"
+                      >
+                        {{ tag }}
+                      </span>
+                    </div>
+                  </div>
                 </NuxtLink>
-                <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-                  {{ formatRelativeTime(item.updatedAt, true) }}
-                </span>
+
+                <div class="py-gutter-sm self-center flex flex-col items-end gap-gutter-xs shrink-0">
+                  <NuxtLink
+                    :to="`/read/${item.chapterId}`"
+                    class="inline-flex items-center rounded-full bg-primary border border-primary text-on-primary px-gutter-sm py-1 font-label text-label-sm hover:bg-primary-container hover:border-primary-container active:scale-95 transition-all duration-state-change"
+                    @click="setActiveReaderMangaId(item.mangaId)"
+                  >
+                    Resume
+                  </NuxtLink>
+                  <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                    {{ formatRelativeTime(item.updatedAt, true) }}
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -124,7 +126,7 @@
         >
           <!-- Custom Shelves Pill Row -->
           <section aria-label="Custom shelves" class="flex flex-col gap-gutter-sm">
-            <div class="flex flex-wrap items-center gap-gutter-sm">
+            <div class="koma-chip-row items-center">
               <KomaChip
                 interactive
                 :active="selectedShelfId === 'all'"
@@ -161,7 +163,7 @@
 
             <KomaCollapse :open="showNewShelfForm">
               <form
-                class="rounded-lg bg-surface-container-low border border-outline-variant p-gutter-sm flex items-center gap-gutter-sm"
+                class="max-w-md rounded-lg bg-surface-container-low border border-outline-variant p-gutter-sm flex items-center gap-gutter-sm"
                 @submit.prevent="handleCreateShelf"
               >
                 <input
@@ -183,7 +185,7 @@
           </section>
 
           <!-- Shelf Series List -->
-          <section aria-label="Shelf series" class="flex flex-col gap-gutter-sm">
+          <section aria-label="Shelf series" class="flex flex-col gap-gutter-md">
             <KomaEmptyState
               v-if="!paginatedShelfEntries.length"
               icon="collections_bookmark"
@@ -205,32 +207,34 @@
             </KomaEmptyState>
 
             <template v-else>
-              <KomaMangaRowCard
-                v-for="(entry, idx) in paginatedShelfEntries"
-                :key="entry.mangaId"
-                :to="`/manga/${entry.mangaId}`"
-                :title="entry.title"
-                :cover-url="entry.coverUrl"
-                :subtitle="buildShelfSubtitle(entry)"
-                :content-rating="entry.contentRating"
-                :tags="entry.genres"
-                :max-tags="2"
-                :style="{ '--stagger-index': idx }"
-                class="stagger-item"
-              >
-                <template #right>
-                  <span
-                    class="inline-flex items-center font-mono text-mono-sm px-gutter-sm py-0.5 rounded-full tabular-nums"
-                    :class="
-                      entry.status === 'reading'
-                        ? 'bg-primary border border-primary text-on-primary'
-                        : 'bg-surface-container border border-surface-container text-on-surface-variant'
-                    "
-                  >
-                    {{ statusShortBadge(entry.status) }}
-                  </span>
-                </template>
-              </KomaMangaRowCard>
+              <div class="koma-card-grid">
+                <KomaMangaRowCard
+                  v-for="(entry, idx) in paginatedShelfEntries"
+                  :key="entry.mangaId"
+                  :to="`/manga/${entry.mangaId}`"
+                  :title="entry.title"
+                  :cover-url="entry.coverUrl"
+                  :subtitle="buildShelfSubtitle(entry)"
+                  :content-rating="entry.contentRating"
+                  :tags="entry.genres"
+                  :max-tags="2"
+                  :style="{ '--stagger-index': idx }"
+                  class="stagger-item h-full"
+                >
+                  <template #right>
+                    <span
+                      class="inline-flex items-center font-mono text-mono-sm px-gutter-sm py-0.5 rounded-full tabular-nums"
+                      :class="
+                        entry.status === 'reading'
+                          ? 'bg-primary border border-primary text-on-primary'
+                          : 'bg-surface-container border border-surface-container text-on-surface-variant'
+                      "
+                    >
+                      {{ statusShortBadge(entry.status) }}
+                    </span>
+                  </template>
+                </KomaMangaRowCard>
+              </div>
 
               <KomaPagination
                 :page="shelfPage"
@@ -291,7 +295,9 @@
               <div class="flex items-center px-gutter-xs py-gutter-xs">
                 <KomaSpinner size="sm" label="Checking for new chapters…" class="text-primary" />
               </div>
-              <KomaSkeletonRow v-for="n in 4" :key="n" />
+              <div class="koma-card-grid">
+                <KomaSkeletonRow v-for="n in 4" :key="n" />
+              </div>
             </div>
           </template>
 
@@ -337,13 +343,13 @@
             >
               <h2 class="font-title text-title-md text-on-surface">{{ group.bucket }}</h2>
 
-              <div class="flex flex-col gap-gutter-sm">
+              <div class="koma-card-grid">
                 <NuxtLink
                   v-for="(item, idx) in group.items"
                   :key="item.mangaId"
                   :to="`/manga/${item.mangaId}`"
                   :style="{ '--stagger-index': idx }"
-                  class="stagger-item group koma-card-hover rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-md pr-gutter-md hover:bg-surface-container-low hover:border-outline/60"
+                  class="stagger-item group koma-card-hover h-full rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-md pr-gutter-md hover:bg-surface-container-low hover:border-outline/60"
                 >
                   <div class="flex items-stretch gap-gutter-md min-w-0 flex-1">
                     <KomaCoverImage

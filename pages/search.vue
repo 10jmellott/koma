@@ -15,278 +15,224 @@
       </template>
     </KomaTopBar>
 
-    <main class="px-page-margin pt-gutter-md flex flex-col gap-gutter-lg">
-      <!-- Search Input, Collapsible Tag Matrix & Filter Options -->
-      <section aria-label="Advanced filters" class="flex flex-col gap-gutter-md">
-        <!-- Search Input -->
-        <div class="relative flex items-center">
-          <KomaIcon
-            name="search"
-            size-class="text-title-md text-on-surface-variant absolute left-3 pointer-events-none"
-          />
-          <input
-            id="search-input"
-            v-model="query"
-            type="search"
-            aria-label="Search manga titles"
-            placeholder="Search titles or filter by tags..."
-            class="w-full rounded-lg bg-surface-container-lowest border border-outline-variant pl-10 pr-10 py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary transition-all duration-state-change"
-            @keydown.enter="runSearch(1)"
-          >
-          <Transition name="fade-scale">
-            <button
-              v-if="query"
-              type="button"
-              aria-label="Clear search query"
-              class="absolute right-2.5 inline-flex items-center justify-center w-6 h-6 rounded-full text-on-surface-variant hover:bg-surface-container active:scale-90 transition-all duration-state-change"
-              @click="query = ''; runSearch(1)"
-            >
-              <KomaIcon name="close" size-class="text-body-md" />
-            </button>
-          </Transition>
-        </div>
-
-        <!-- Filter Options Panel (starts collapsed; embeds Filters / Tags as a section) -->
-        <div
-          aria-labelledby="filter-options-heading"
-          class="rounded-lg bg-surface-container-lowest border border-outline-variant px-gutter-md py-gutter-sm flex flex-col transition-colors duration-state-change"
+    <main class="koma-main-inner pt-gutter-md flex flex-col gap-gutter-lg">
+      <!-- Search Input Bar -->
+      <div class="relative flex items-center">
+        <KomaIcon
+          name="search"
+          size-class="text-title-md text-on-surface-variant absolute left-3 pointer-events-none"
+        />
+        <input
+          id="search-input"
+          v-model="query"
+          type="search"
+          aria-label="Search manga titles"
+          placeholder="Search titles or filter by tags..."
+          class="w-full rounded-lg bg-surface-container-lowest border border-outline-variant pl-10 pr-10 py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary transition-all duration-state-change"
+          @keydown.enter="runSearch(1)"
         >
-          <div
-            class="flex items-center justify-between gap-gutter-sm transition-all duration-surface-enter"
-            :class="optionsExpanded ? 'border-b border-outline-variant pb-gutter-sm' : ''"
+        <Transition name="fade-scale">
+          <button
+            v-if="query"
+            type="button"
+            aria-label="Clear search query"
+            class="absolute right-2.5 inline-flex items-center justify-center w-6 h-6 rounded-full text-on-surface-variant hover:bg-surface-container active:scale-90 transition-all duration-state-change"
+            @click="query = ''; runSearch(1)"
           >
-            <button
-              type="button"
-              :aria-expanded="optionsExpanded"
-              aria-controls="filter-options-body"
-              class="flex-1 flex items-center gap-gutter-xs text-left min-w-0 active:scale-[0.99] transition-transform duration-state-change"
-              @click="optionsExpanded = !optionsExpanded"
-            >
-              <KomaIcon name="tune" size-class="text-title-sm text-on-surface shrink-0" />
-              <h2 id="filter-options-heading" class="font-title text-title-sm text-on-surface shrink-0">
-                Filter Options
-              </h2>
-              <span class="font-mono text-mono-sm text-primary tabular-nums truncate ml-1">
-                {{ activeFilterCount }} active
-              </span>
-              <KomaIcon
-                name="expand_more"
-                size-class="text-title-sm text-on-surface-variant transition-transform duration-surface-enter ease-spring shrink-0"
-                :class="optionsExpanded ? 'rotate-180' : ''"
-              />
-            </button>
-            <button
-              type="button"
-              class="font-label text-label-sm text-primary hover:underline active:scale-95 transition-transform duration-state-change shrink-0"
-              @click="resetAllFilters"
-            >
-              Reset all
-            </button>
-          </div>
+            <KomaIcon name="close" size-class="text-body-md" />
+          </button>
+        </Transition>
+      </div>
 
-          <KomaCollapse :open="optionsExpanded">
+      <!-- Intrinsic Split Layout: Sticky Filter Rail + Matches Grid on Desktop, Stacked on Mobile -->
+      <div class="koma-split-layout">
+        <!-- Filter Options Panel -->
+        <aside aria-label="Advanced filters" class="koma-split-aside">
+          <div
+            aria-labelledby="filter-options-heading"
+            class="koma-split-aside-scroll koma-scroll rounded-lg bg-surface-container-lowest border border-outline-variant px-gutter-md py-gutter-sm flex flex-col transition-colors duration-state-change"
+          >
             <div
-              id="filter-options-body"
-              class="pt-gutter-md pb-gutter-xs flex flex-col gap-gutter-md"
+              class="koma-desktop-filter-header flex items-center justify-between gap-gutter-sm transition-all duration-surface-enter"
+              :class="optionsExpanded ? 'border-b border-outline-variant pb-gutter-sm' : ''"
             >
-              <!-- Sort By -->
-              <div class="flex flex-col gap-gutter-xs">
-                <span class="font-label text-label-sm text-on-surface-variant">Sort by</span>
-                <div class="flex flex-wrap gap-1.5">
-                  <KomaChip
-                    v-for="opt in sortOptions"
-                    :key="opt.value"
-                    interactive
-                    :active="sortBy === opt.value"
-                    :variant="sortBy === opt.value ? 'primary' : 'default'"
-                    @click="sortBy = opt.value"
-                  >
-                    {{ opt.label }}
-                  </KomaChip>
-                </div>
-              </div>
+              <button
+                type="button"
+                :aria-expanded="optionsExpanded"
+                aria-controls="filter-options-body"
+                class="flex-1 flex items-center gap-gutter-xs text-left min-w-0 active:scale-[0.99] transition-transform duration-state-change"
+                @click="optionsExpanded = !optionsExpanded"
+              >
+                <KomaIcon name="tune" size-class="text-title-sm text-on-surface shrink-0" />
+                <h2 id="filter-options-heading" class="font-title text-title-sm text-on-surface shrink-0">
+                  Filter Options
+                </h2>
+                <span class="font-mono text-mono-sm text-primary tabular-nums truncate ml-1">
+                  {{ activeFilterCount }} active
+                </span>
+                <KomaIcon
+                  name="expand_more"
+                  size-class="koma-desktop-collapse-chevron text-title-sm text-on-surface-variant transition-transform duration-surface-enter ease-spring shrink-0"
+                  :class="optionsExpanded ? 'rotate-180' : ''"
+                />
+              </button>
+              <button
+                type="button"
+                data-reset-btn
+                class="font-label text-label-sm text-primary hover:underline active:scale-95 transition-transform duration-state-change shrink-0"
+                @click="resetAllFilters"
+              >
+                Reset all
+              </button>
+            </div>
 
-              <!-- Content Rating & Publication Status -->
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+            <KomaCollapse :open="optionsExpanded" class="koma-desktop-always-open">
+              <div
+                id="filter-options-body"
+                class="pt-gutter-md pb-gutter-xs flex flex-col gap-gutter-md"
+              >
+                <!-- Sort By -->
                 <div class="flex flex-col gap-gutter-xs">
-                  <span class="font-label text-label-sm text-on-surface-variant">Content rating</span>
-                  <div class="flex flex-wrap gap-1.5">
+                  <span class="font-label text-label-sm text-on-surface-variant">Sort by</span>
+                  <div class="koma-chip-row">
                     <KomaChip
-                      v-for="opt in ratingOptions"
+                      v-for="opt in sortOptions"
                       :key="opt.value"
                       interactive
-                      :active="selectedRatings.includes(opt.value)"
-                      :variant="selectedRatings.includes(opt.value) ? 'secondary' : 'default'"
-                      @click="toggleMulti(selectedRatings, opt.value, true)"
+                      :active="sortBy === opt.value"
+                      :variant="sortBy === opt.value ? 'primary' : 'default'"
+                      @click="sortBy = opt.value"
                     >
                       {{ opt.label }}
                     </KomaChip>
                   </div>
                 </div>
 
+                <!-- Content Rating & Publication Status -->
+                <div class="koma-filter-pair">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <span class="font-label text-label-sm text-on-surface-variant">Content rating</span>
+                    <div class="koma-chip-row">
+                      <KomaChip
+                        v-for="opt in ratingOptions"
+                        :key="opt.value"
+                        interactive
+                        :active="selectedRatings.includes(opt.value)"
+                        :variant="selectedRatings.includes(opt.value) ? 'secondary' : 'default'"
+                        @click="toggleMulti(selectedRatings, opt.value, true)"
+                      >
+                        {{ opt.label }}
+                      </KomaChip>
+                    </div>
+                  </div>
+
+                  <div class="flex flex-col gap-gutter-xs">
+                    <span class="font-label text-label-sm text-on-surface-variant">Status</span>
+                    <div class="koma-chip-row">
+                      <KomaChip
+                        v-for="opt in statusOptions"
+                        :key="opt.value"
+                        interactive
+                        :active="selectedStatuses.includes(opt.value)"
+                        :variant="selectedStatuses.includes(opt.value) ? 'secondary' : 'default'"
+                        @click="toggleMulti(selectedStatuses, opt.value)"
+                      >
+                        {{ opt.label }}
+                      </KomaChip>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Demographic -->
                 <div class="flex flex-col gap-gutter-xs">
-                  <span class="font-label text-label-sm text-on-surface-variant">Status</span>
-                  <div class="flex flex-wrap gap-1.5">
+                  <span class="font-label text-label-sm text-on-surface-variant">Demographic</span>
+                  <div class="koma-chip-row">
                     <KomaChip
-                      v-for="opt in statusOptions"
+                      v-for="opt in demographicOptions"
                       :key="opt.value"
                       interactive
-                      :active="selectedStatuses.includes(opt.value)"
-                      :variant="selectedStatuses.includes(opt.value) ? 'secondary' : 'default'"
-                      @click="toggleMulti(selectedStatuses, opt.value)"
+                      :active="selectedDemographics.includes(opt.value)"
+                      :variant="selectedDemographics.includes(opt.value) ? 'secondary' : 'default'"
+                      @click="toggleMulti(selectedDemographics, opt.value)"
                     >
                       {{ opt.label }}
                     </KomaChip>
                   </div>
                 </div>
-              </div>
 
-              <!-- Demographic -->
-              <div class="flex flex-col gap-gutter-xs">
-                <span class="font-label text-label-sm text-on-surface-variant">Demographic</span>
-                <div class="flex flex-wrap gap-1.5">
-                  <KomaChip
-                    v-for="opt in demographicOptions"
-                    :key="opt.value"
-                    interactive
-                    :active="selectedDemographics.includes(opt.value)"
-                    :variant="selectedDemographics.includes(opt.value) ? 'secondary' : 'default'"
-                    @click="toggleMulti(selectedDemographics, opt.value)"
-                  >
-                    {{ opt.label }}
-                  </KomaChip>
-                </div>
-              </div>
-
-              <!-- Embedded Filters (Genres, Formats, Themes & Content) -->
-              <div class="pt-gutter-sm border-t border-outline-variant flex flex-col gap-gutter-sm">
-                <div class="flex items-center justify-between gap-gutter-sm">
-                  <button
-                    type="button"
-                    :aria-expanded="tagsExpanded"
-                    aria-controls="filters-body"
-                    class="flex-1 flex items-center gap-gutter-sm text-left min-w-0"
-                    @click="tagsExpanded = !tagsExpanded"
-                  >
-                    <span class="font-label text-label-sm text-on-surface-variant">Filters</span>
-                    <span class="font-mono text-mono-sm text-primary tabular-nums truncate">
-                      {{ activeTagCount }} active · {{ includedTagsMode }}
-                    </span>
-                  </button>
-
-                  <div class="flex items-center gap-gutter-xs shrink-0">
+                <!-- Embedded Filters (Genres, Formats, Themes & Content) -->
+                <div class="pt-gutter-sm border-t border-outline-variant flex flex-col gap-gutter-sm">
+                  <div class="flex items-center justify-between gap-gutter-sm">
                     <button
                       type="button"
-                      class="rounded-full bg-surface-container-low border border-outline-variant px-gutter-sm py-0.5 font-mono text-mono-sm text-on-surface-variant hover:text-on-surface active:scale-95 transition-all duration-state-change"
-                      @click="includedTagsMode = includedTagsMode === 'AND' ? 'OR' : 'AND'"
-                    >
-                      {{ includedTagsMode }}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Toggle tag filters"
-                      class="inline-flex items-center justify-center text-on-surface-variant"
+                      :aria-expanded="tagsExpanded"
+                      aria-controls="filters-body"
+                      class="flex-1 flex items-center gap-gutter-sm text-left min-w-0"
                       @click="tagsExpanded = !tagsExpanded"
                     >
-                      <KomaIcon
-                        name="expand_more"
-                        size-class="text-title-md transition-transform duration-surface-enter ease-spring"
-                        :class="tagsExpanded ? 'rotate-180' : ''"
-                      />
-                    </button>
-                  </div>
-                </div>
-
-                <KomaCollapse :open="tagsExpanded">
-                  <div
-                    id="filters-body"
-                    class="pt-gutter-xs flex flex-col gap-gutter-md"
-                  >
-                    <div class="flex items-center justify-between gap-gutter-sm flex-wrap">
-                      <span class="font-body text-body-sm text-on-surface-variant">
-                        Tap once to include (+), twice to exclude (−), again to clear.
+                      <span class="font-label text-label-sm text-on-surface-variant">Filters</span>
+                      <span class="font-mono text-mono-sm text-primary tabular-nums truncate">
+                        {{ activeTagCount }} active · {{ includedTagsMode }}
                       </span>
+                    </button>
+
+                    <div class="flex items-center gap-gutter-xs shrink-0">
                       <button
-                        v-if="settings.preferredTagNames.length"
                         type="button"
-                        class="font-label text-label-sm text-primary hover:underline shrink-0"
-                        @click="applyPreferredTags"
+                        class="rounded-full bg-surface-container-low border border-outline-variant px-gutter-sm py-0.5 font-mono text-mono-sm text-on-surface-variant hover:text-on-surface active:scale-95 transition-all duration-state-change"
+                        @click="includedTagsMode = includedTagsMode === 'AND' ? 'OR' : 'AND'"
                       >
-                        Apply preferred ({{ settings.preferredTagNames.length }})
+                        {{ includedTagsMode }}
                       </button>
-                    </div>
-
-                    <div v-if="loadingTags && !allTags.length" class="flex items-center py-gutter-xs">
-                      <KomaSpinner size="sm" label="Loading tags…" class="text-primary" />
-                    </div>
-
-                    <!-- All Genres -->
-                    <div class="flex flex-col gap-gutter-xs">
-                      <div class="flex items-baseline justify-between">
-                        <span class="font-label text-label-sm text-on-surface">Genres</span>
-                        <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-                          {{ genreTags.length }}
-                        </span>
-                      </div>
-                      <div class="flex flex-wrap gap-1.5">
-                        <button
-                          v-for="tag in genreTags"
-                          :key="tag.id"
-                          type="button"
-                          class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change ease-spring hover:-translate-y-[0.5px] active:scale-[0.94]"
-                          :class="tagChipClass(tag.id)"
-                          @click="cycleTag(tag.id)"
-                        >
-                          <span>{{ tagChipPrefix(tag.id) }}{{ tag.name }}</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <!-- All Formats -->
-                    <div class="flex flex-col gap-gutter-xs border-t border-outline-variant pt-gutter-sm">
-                      <div class="flex items-baseline justify-between">
-                        <span class="font-label text-label-sm text-on-surface">Formats</span>
-                        <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-                          {{ formatTags.length }}
-                        </span>
-                      </div>
-                      <div class="flex flex-wrap gap-1.5">
-                        <button
-                          v-for="tag in formatTags"
-                          :key="tag.id"
-                          type="button"
-                          class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change ease-spring hover:-translate-y-[0.5px] active:scale-[0.94]"
-                          :class="tagChipClass(tag.id)"
-                          @click="cycleTag(tag.id)"
-                        >
-                          <span>{{ tagChipPrefix(tag.id) }}{{ tag.name }}</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <!-- Themes & Content (Expandable) -->
-                    <div
-                      v-if="otherTags.length"
-                      class="flex flex-col gap-gutter-xs border-t border-outline-variant pt-gutter-sm"
-                    >
                       <button
                         type="button"
-                        class="flex items-center justify-between text-left"
-                        @click="showThemes = !showThemes"
+                        aria-label="Toggle tag filters"
+                        class="inline-flex items-center justify-center text-on-surface-variant"
+                        @click="tagsExpanded = !tagsExpanded"
                       >
-                        <span class="font-label text-label-sm text-on-surface-variant hover:text-on-surface">
-                          {{ showThemes ? 'Hide themes & content' : `Show themes & content (${otherTags.length})` }}
-                        </span>
                         <KomaIcon
                           name="expand_more"
-                          size-class="text-title-sm text-on-surface-variant transition-transform duration-surface-enter ease-spring"
-                          :class="showThemes ? 'rotate-180' : ''"
+                          size-class="text-title-md transition-transform duration-surface-enter ease-spring"
+                          :class="tagsExpanded ? 'rotate-180' : ''"
                         />
                       </button>
-                      <KomaCollapse :open="showThemes">
-                        <div class="pt-gutter-xs flex flex-wrap gap-1.5">
+                    </div>
+                  </div>
+
+                  <KomaCollapse :open="tagsExpanded">
+                    <div
+                      id="filters-body"
+                      class="pt-gutter-xs flex flex-col gap-gutter-md"
+                    >
+                      <div class="flex items-center justify-between gap-gutter-sm flex-wrap">
+                        <span class="font-body text-body-sm text-on-surface-variant">
+                          Tap once to include (+), twice to exclude (−), again to clear.
+                        </span>
+                        <button
+                          v-if="settings.preferredTagNames.length"
+                          type="button"
+                          class="font-label text-label-sm text-primary hover:underline shrink-0"
+                          @click="applyPreferredTags"
+                        >
+                          Apply preferred ({{ settings.preferredTagNames.length }})
+                        </button>
+                      </div>
+
+                      <div v-if="loadingTags && !allTags.length" class="flex items-center py-gutter-xs">
+                        <KomaSpinner size="sm" label="Loading tags…" class="text-primary" />
+                      </div>
+
+                      <!-- All Genres -->
+                      <div class="flex flex-col gap-gutter-xs">
+                        <div class="flex items-baseline justify-between">
+                          <span class="font-label text-label-sm text-on-surface">Genres</span>
+                          <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                            {{ genreTags.length }}
+                          </span>
+                        </div>
+                        <div class="koma-chip-row">
                           <button
-                            v-for="tag in otherTags"
+                            v-for="tag in genreTags"
                             :key="tag.id"
                             type="button"
                             class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change ease-spring hover:-translate-y-[0.5px] active:scale-[0.94]"
@@ -296,119 +242,178 @@
                             <span>{{ tagChipPrefix(tag.id) }}{{ tag.name }}</span>
                           </button>
                         </div>
-                      </KomaCollapse>
-                    </div>
-                  </div>
-                </KomaCollapse>
-              </div>
+                      </div>
 
-              <!-- Toggles & Apply -->
-              <div class="pt-gutter-sm border-t border-outline-variant flex items-center justify-between gap-gutter-sm">
-                <div class="flex items-center gap-gutter-sm">
-                  <KomaSwitch v-model="translatedOnly" label="Translated chapters only" />
-                  <span class="font-label text-label-sm text-on-surface-variant">
-                    {{ settings.chapterLanguage.toUpperCase() }} translated only
-                  </span>
+                      <!-- All Formats -->
+                      <div class="flex flex-col gap-gutter-xs border-t border-outline-variant pt-gutter-sm">
+                        <div class="flex items-baseline justify-between">
+                          <span class="font-label text-label-sm text-on-surface">Formats</span>
+                          <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                            {{ formatTags.length }}
+                          </span>
+                        </div>
+                        <div class="koma-chip-row">
+                          <button
+                            v-for="tag in formatTags"
+                            :key="tag.id"
+                            type="button"
+                            class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change ease-spring hover:-translate-y-[0.5px] active:scale-[0.94]"
+                            :class="tagChipClass(tag.id)"
+                            @click="cycleTag(tag.id)"
+                          >
+                            <span>{{ tagChipPrefix(tag.id) }}{{ tag.name }}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <!-- Themes & Content (Expandable) -->
+                      <div
+                        v-if="otherTags.length"
+                        class="flex flex-col gap-gutter-xs border-t border-outline-variant pt-gutter-sm"
+                      >
+                        <button
+                          type="button"
+                          class="flex items-center justify-between text-left"
+                          @click="showThemes = !showThemes"
+                        >
+                          <span class="font-label text-label-sm text-on-surface-variant hover:text-on-surface">
+                            {{ showThemes ? 'Hide themes & content' : `Show themes & content (${otherTags.length})` }}
+                          </span>
+                          <KomaIcon
+                            name="expand_more"
+                            size-class="text-title-sm text-on-surface-variant transition-transform duration-surface-enter ease-spring"
+                            :class="showThemes ? 'rotate-180' : ''"
+                          />
+                        </button>
+                        <KomaCollapse :open="showThemes">
+                          <div class="pt-gutter-xs koma-chip-row">
+                            <button
+                              v-for="tag in otherTags"
+                              :key="tag.id"
+                              type="button"
+                              class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change ease-spring hover:-translate-y-[0.5px] active:scale-[0.94]"
+                              :class="tagChipClass(tag.id)"
+                              @click="cycleTag(tag.id)"
+                            >
+                              <span>{{ tagChipPrefix(tag.id) }}{{ tag.name }}</span>
+                            </button>
+                          </div>
+                        </KomaCollapse>
+                      </div>
+                    </div>
+                  </KomaCollapse>
                 </div>
+
+                <!-- Toggles & Apply -->
+                <div class="pt-gutter-sm border-t border-outline-variant flex items-center justify-between gap-gutter-sm">
+                  <div class="flex items-center gap-gutter-sm">
+                    <KomaSwitch v-model="translatedOnly" label="Translated chapters only" />
+                    <span class="font-label text-label-sm text-on-surface-variant">
+                      {{ settings.chapterLanguage.toUpperCase() }} translated only
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    :disabled="loading"
+                    class="inline-flex items-center gap-gutter-xs rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container active:scale-95 transition-all duration-state-change shrink-0 disabled:opacity-75"
+                    @click="runSearch(1)"
+                  >
+                    <KomaSpinner v-if="loading" size="sm" />
+                    <span>Apply ({{ activeFilterCount }})</span>
+                  </button>
+                </div>
+              </div>
+            </KomaCollapse>
+          </div>
+        </aside>
+
+        <!-- Filtered Results -->
+        <section aria-labelledby="results-heading" class="koma-split-main flex flex-col gap-gutter-sm">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <h2 id="results-heading" class="font-title text-title-md text-on-surface">Matches</h2>
+            <div class="flex items-center gap-gutter-xs">
+              <KomaSpinner v-if="loading" size="sm" class="text-primary" />
+              <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                {{ matchesCountLabel }}
+              </span>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-gutter-md">
+            <div v-if="loading" class="koma-card-grid-compact">
+              <KomaSkeletonRow v-for="n in 6" :key="n" cover-width-class="w-24 min-h-[120px]" />
+            </div>
+
+            <KomaEmptyState
+              v-else-if="errorMsg"
+              icon="cloud_off"
+              title="Search request failed"
+              :description="errorMsg"
+            >
+              <template #action>
                 <button
                   type="button"
-                  :disabled="loading"
-                  class="inline-flex items-center gap-gutter-xs rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container active:scale-95 transition-all duration-state-change shrink-0 disabled:opacity-75"
-                  @click="runSearch(1)"
+                  class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container"
+                  @click="runSearch(page)"
                 >
-                  <KomaSpinner v-if="loading" size="sm" />
-                  <span>Apply ({{ activeFilterCount }})</span>
+                  Retry search
                 </button>
-              </div>
-            </div>
-          </KomaCollapse>
-        </div>
-      </section>
-
-      <!-- Filtered Results -->
-      <section aria-labelledby="results-heading" class="flex flex-col gap-gutter-sm">
-        <div class="flex items-center justify-between gap-gutter-sm">
-          <h2 id="results-heading" class="font-title text-title-md text-on-surface">Matches</h2>
-          <div class="flex items-center gap-gutter-xs">
-            <KomaSpinner v-if="loading" size="sm" class="text-primary" />
-            <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-              {{ matchesCountLabel }}
-            </span>
-          </div>
-        </div>
-
-        <div class="flex flex-col gap-gutter-sm">
-          <template v-if="loading">
-            <KomaSkeletonRow v-for="n in 4" :key="n" cover-width-class="w-24 min-h-[120px]" />
-          </template>
-
-          <KomaEmptyState
-            v-else-if="errorMsg"
-            icon="cloud_off"
-            title="Search request failed"
-            :description="errorMsg"
-          >
-            <template #action>
-              <button
-                type="button"
-                class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container"
-                @click="runSearch(page)"
-              >
-                Retry search
-              </button>
-            </template>
-          </KomaEmptyState>
-
-          <KomaEmptyState
-            v-else-if="!results.length"
-            icon="search_off"
-            title="No manga found"
-            description="Try broadening your title search, removing excluded tags, or switching tag mode to OR."
-          >
-            <template #action>
-              <button
-                type="button"
-                class="rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-surface-variant hover:border-surface-variant"
-                @click="resetAllFilters"
-              >
-                Reset filters
-              </button>
-            </template>
-          </KomaEmptyState>
-
-          <template v-else>
-            <KomaMangaRowCard
-              v-for="(manga, idx) in results"
-              :key="manga.id"
-              :to="`/manga/${manga.id}`"
-              :title="manga.title"
-              :cover-url="manga.coverUrl"
-              cover-width-class="w-24 min-h-[128px]"
-              :content-rating="manga.contentRating"
-              :tags="manga.tags.filter((t) => t.group === 'genre' || t.group === 'theme').map((t) => t.name)"
-              :max-tags="4"
-              :footer-text="buildFooterMeta(manga)"
-              :style="{ '--stagger-index': idx }"
-              class="stagger-item"
-            >
-              <template #top-right>
-                <span class="font-mono text-mono-sm text-tertiary tabular-nums shrink-0">
-                  {{ formatRating(manga.bayesianRating) }}
-                </span>
               </template>
-            </KomaMangaRowCard>
+            </KomaEmptyState>
 
-            <KomaPagination
-              :page="page"
-              :page-size="pageSize"
-              :total="total"
-              label-mode="pages"
-              aria-label="Search result pages"
-              @update:page="onPageChange"
-            />
-          </template>
-        </div>
-      </section>
+            <KomaEmptyState
+              v-else-if="!results.length"
+              icon="search_off"
+              title="No manga found"
+              description="Try broadening your title search, removing excluded tags, or switching tag mode to OR."
+            >
+              <template #action>
+                <button
+                  type="button"
+                  class="rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-surface-variant hover:border-surface-variant"
+                  @click="resetAllFilters"
+                >
+                  Reset filters
+                </button>
+              </template>
+            </KomaEmptyState>
+
+            <template v-else>
+              <div class="koma-card-grid-compact">
+                <KomaMangaRowCard
+                  v-for="(manga, idx) in results"
+                  :key="manga.id"
+                  :to="`/manga/${manga.id}`"
+                  :title="manga.title"
+                  :cover-url="manga.coverUrl"
+                  cover-width-class="w-24 min-h-[128px]"
+                  :content-rating="manga.contentRating"
+                  :tags="manga.tags.filter((t) => t.group === 'genre' || t.group === 'theme').map((t) => t.name)"
+                  :max-tags="4"
+                  :footer-text="buildFooterMeta(manga)"
+                  :style="{ '--stagger-index': idx }"
+                  class="stagger-item h-full"
+                >
+                  <template #top-right>
+                    <span class="font-mono text-mono-sm text-tertiary tabular-nums shrink-0">
+                      {{ formatRating(manga.bayesianRating) }}
+                    </span>
+                  </template>
+                </KomaMangaRowCard>
+              </div>
+
+              <KomaPagination
+                :page="page"
+                :page-size="pageSize"
+                :total="total"
+                label-mode="pages"
+                aria-label="Search result pages"
+                @update:page="onPageChange"
+              />
+            </template>
+          </div>
+        </section>
+      </div>
     </main>
   </div>
 </template>
