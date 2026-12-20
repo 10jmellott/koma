@@ -1,7 +1,7 @@
 <template>
   <div>
     <KomaTopBar title="Search" subtitle="Filters · Sort &amp; rating options">
-      <template #right>
+      <template #actions>
         <button
           type="button"
           :disabled="loadingRandom"
@@ -18,7 +18,7 @@
       </template>
     </KomaTopBar>
 
-    <main class="px-page-margin pt-gutter-lg flex flex-col gap-gutter-lg">
+    <main class="px-page-margin pt-gutter-md flex flex-col gap-gutter-lg">
       <!-- Search Input, Collapsible Tag Matrix & Filter Options -->
       <section aria-label="Advanced filters" class="flex flex-col gap-gutter-md">
         <!-- Search Input -->
@@ -289,7 +289,6 @@
               :title="manga.title"
               :cover-url="manga.coverUrl"
               cover-width-class="w-24 min-h-[128px]"
-              :index-label="formatIndex((page - 1) * pageSize + idx + 1)"
               :content-rating="manga.contentRating"
               :tags="manga.tags.filter((t) => t.group === 'genre' || t.group === 'theme').map((t) => t.name)"
               :max-tags="4"
@@ -322,7 +321,6 @@
 <script setup lang="ts">
 import type { ContentRating, Demographic, NormalizedManga, PublicationStatus } from '~/types/mangadex'
 import {
-  formatIndex,
   formatLanguageCode,
   formatRating,
   formatStatus,

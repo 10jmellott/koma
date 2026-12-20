@@ -1,19 +1,18 @@
 <template>
   <div>
     <KomaTopBar title="Reading Desk" :subtitle="headerSubtitle">
-      <template #right>
-        <KomaThemeToggle />
+      <template #actions>
         <NuxtLink
           to="/search"
           aria-label="Search manga"
-          class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface-container-low text-on-surface border border-outline-variant transition-all duration-state-change ease-state-change hover:bg-surface-container active:scale-95"
+          class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low text-on-surface border border-outline-variant transition-all duration-state-change ease-state-change hover:bg-surface-container active:scale-95"
         >
           <KomaIcon name="search" size-class="text-title-md" />
         </NuxtLink>
       </template>
     </KomaTopBar>
 
-    <main class="px-page-margin pt-gutter-lg flex flex-col gap-gutter-xl">
+    <main class="px-page-margin pt-gutter-md flex flex-col gap-gutter-xl">
       <!-- Continue Reading Dual Rail -->
       <section aria-labelledby="rail-heading" class="flex flex-col gap-gutter-sm">
         <div class="flex items-baseline justify-between gap-gutter-sm">
@@ -176,7 +175,6 @@
               :to="`/manga/${manga.id}`"
               :title="manga.title"
               :cover-url="manga.coverUrl"
-              :index-label="formatIndex((page - 1) * pageSize + idx + 1)"
               :subtitle="buildRowSubtitle(manga)"
               :content-rating="manga.contentRating"
               :tags="manga.tags.filter((t) => t.group === 'genre' || t.group === 'theme').map((t) => t.name)"
@@ -227,7 +225,6 @@
 <script setup lang="ts">
 import type { NormalizedManga } from '~/types/mangadex'
 import {
-  formatIndex,
   formatLanguageCode,
   formatRating,
   formatRelativeTime,
