@@ -206,39 +206,29 @@
           </div>
 
           <!-- End-of-Chapter Banner in Vertical Mode -->
-          <div class="py-gutter-xl px-gutter-md flex flex-col items-center gap-gutter-md text-center" @click.stop>
+          <div class="py-gutter-xl px-page-margin flex flex-col items-center gap-gutter-md text-center" @click.stop>
             <span class="font-mono text-mono-sm opacity-70">
               End of {{ chapter?.chapter ? `Ch. ${chapter.chapter}` : 'Chapter' }}
             </span>
-            <div class="flex items-center gap-gutter-sm">
-              <NuxtLink
-                v-if="prevChapter"
-                :to="`/read/${prevChapter.id}`"
-                replace
-                class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm"
-                :class="hudPillClass"
-              >
-                Prev Ch. {{ prevChapter.chapter || '' }}
-              </NuxtLink>
-              <NuxtLink
-                v-if="nextChapter"
-                :to="`/read/${nextChapter.id}`"
-                replace
-                class="rounded-full border px-gutter-lg py-gutter-xs font-label text-label-sm"
-                :class="hudActiveBtnClass"
-                @click="onNextChapterNavigate"
-              >
-                Next Ch. {{ nextChapter.chapter || '' }}
-              </NuxtLink>
-              <NuxtLink
-                v-else-if="mangaId"
-                :to="`/manga/${mangaId}`"
-                class="rounded-full border px-gutter-lg py-gutter-xs font-label text-label-sm"
-                :class="hudActiveBtnClass"
-              >
-                Back to Series
-              </NuxtLink>
-            </div>
+            <NuxtLink
+              v-if="nextChapter"
+              :to="`/read/${nextChapter.id}`"
+              replace
+              class="w-full max-w-xs mx-auto inline-flex items-center justify-center gap-gutter-xs rounded-full border px-gutter-xl py-gutter-md font-label text-title-sm shadow-sm active:scale-[0.98] transition-all duration-state-change"
+              :class="hudActiveBtnClass"
+              @click="onNextChapterNavigate"
+            >
+              <span>Next Ch. {{ nextChapter.chapter || '' }}</span>
+              <KomaIcon name="chevron_right" size-class="text-title-md" />
+            </NuxtLink>
+            <NuxtLink
+              v-else-if="mangaId"
+              :to="`/manga/${mangaId}`"
+              class="w-full max-w-xs mx-auto inline-flex items-center justify-center gap-gutter-xs rounded-full border px-gutter-xl py-gutter-md font-label text-title-sm shadow-sm active:scale-[0.98] transition-all duration-state-change"
+              :class="hudActiveBtnClass"
+            >
+              <span>Back to Series</span>
+            </NuxtLink>
           </div>
         </div>
 
@@ -486,7 +476,7 @@
               @click="scrubToPosition"
             >
               <div
-                class="h-full rounded-full transition-all duration-state-change"
+                class="h-full rounded-full transition-[width] duration-150 ease-out"
                 :class="progressFillClass"
                 :style="{ width: `${progressPercent}%` }"
               />
@@ -496,19 +486,28 @@
                 Page {{ currentPage }} / {{ pageUrls.length || 1 }}
               </span>
               <div class="flex items-center gap-gutter-sm">
+                <NuxtLink
+                  v-if="prevChapter"
+                  :to="`/read/${prevChapter.id}`"
+                  replace
+                  class="font-label text-label-sm hover:underline whitespace-nowrap"
+                  :class="hudMutedClass"
+                >
+                  Prev Ch. {{ prevChapter.chapter || '' }}
+                </NuxtLink>
                 <button
                   type="button"
-                  class="font-label text-label-sm hover:underline"
+                  class="font-label text-label-sm hover:underline whitespace-nowrap"
                   :class="hudMutedClass"
                   @click="retryPage(currentPage - 1)"
                 >
-                  Retry page
+                  Retry
                 </button>
                 <NuxtLink
                   v-if="nextChapter && currentPage >= pageUrls.length"
                   :to="`/read/${nextChapter.id}`"
                   replace
-                  class="font-label text-label-sm hover:underline"
+                  class="font-label text-label-sm hover:underline whitespace-nowrap"
                   :class="hudAccentClass"
                   @click="onNextChapterNavigate"
                 >
@@ -532,42 +531,54 @@
 
         <!-- Vertical Bottom HUD -->
         <template v-else>
-          <div class="flex-1 flex flex-col gap-gutter-xs">
-            <div class="w-full h-1.5 rounded-full overflow-hidden" :class="progressTrackClass">
+          <div class="flex-1 flex flex-col gap-gutter-sm min-w-0">
+            <div
+              class="w-full h-2 rounded-full overflow-hidden cursor-pointer relative"
+              :class="progressTrackClass"
+              @click="scrubVerticalToPosition"
+            >
               <div
-                class="h-full rounded-full transition-all duration-state-change"
+                class="h-full rounded-full transition-none will-change-[width]"
                 :class="progressFillClass"
                 :style="{ width: `${progressPercent}%` }"
               />
             </div>
-            <div class="flex items-center justify-between">
-              <span class="font-mono text-mono-sm tabular-nums" :class="hudMutedClass">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <NuxtLink
+                v-if="prevChapter"
+                :to="`/read/${prevChapter.id}`"
+                replace
+                class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm hover:opacity-90 active:scale-95 transition-all duration-state-change shrink-0 whitespace-nowrap"
+                :class="hudPillClass"
+              >
+                Prev Ch. {{ prevChapter.chapter || '' }}
+              </NuxtLink>
+              <span
+                class="font-mono text-mono-sm tabular-nums truncate"
+                :class="[hudMutedClass, prevChapter ? 'text-center' : 'text-left']"
+              >
                 Page {{ currentPage }} / {{ pageUrls.length || 1 }}
               </span>
-              <span class="font-label text-label-sm" :class="hudMutedClass">
-                Scroll to read
-              </span>
+              <NuxtLink
+                v-if="nextChapter"
+                :to="`/read/${nextChapter.id}`"
+                replace
+                class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm hover:opacity-90 active:scale-95 transition-all duration-state-change shrink-0 whitespace-nowrap"
+                :class="hudActiveBtnClass"
+                @click="onNextChapterNavigate"
+              >
+                Next Ch. {{ nextChapter.chapter || '' }}
+              </NuxtLink>
+              <NuxtLink
+                v-else-if="mangaId"
+                :to="`/manga/${mangaId}`"
+                class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm hover:opacity-90 active:scale-95 transition-all duration-state-change shrink-0 whitespace-nowrap"
+                :class="hudActiveBtnClass"
+              >
+                Series
+              </NuxtLink>
             </div>
           </div>
-
-          <NuxtLink
-            v-if="nextChapter"
-            :to="`/read/${nextChapter.id}`"
-            replace
-            class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm hover:opacity-90 transition-opacity duration-state-change shrink-0"
-            :class="hudActiveBtnClass"
-            @click="onNextChapterNavigate"
-          >
-            Next Ch. {{ nextChapter.chapter || '' }}
-          </NuxtLink>
-          <NuxtLink
-            v-else-if="mangaId"
-            :to="`/manga/${mangaId}`"
-            class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm hover:opacity-90 transition-opacity duration-state-change shrink-0"
-            :class="hudActiveBtnClass"
-          >
-            Series
-          </NuxtLink>
         </template>
       </footer>
     </div>
@@ -655,8 +666,11 @@ const displayedPagedIndices = computed(() => {
   return [firstIdx]
 })
 
+const verticalScrollPercent = ref(0)
+
 const progressPercent = computed(() => {
   if (!pageUrls.value.length) return 0
+  if (isVertical.value) return verticalScrollPercent.value
   return Math.min(100, Math.round((currentPage.value / pageUrls.value.length) * 100))
 })
 
@@ -896,6 +910,67 @@ function cancelPendingRestore() {
   }
 }
 
+let progressRafId: number | null = null
+
+function updateVerticalProgress() {
+  if (!import.meta.client || !isVertical.value || loading.value || !pageUrls.value.length) return
+  const y = Math.max(0, window.scrollY)
+  const docHeight = document.documentElement.scrollHeight
+  const vh = window.innerHeight
+  const maxScroll = Math.max(0, docHeight - vh)
+
+  if (maxScroll <= 0) {
+    verticalScrollPercent.value = 100
+  } else if (y >= maxScroll - 2) {
+    verticalScrollPercent.value = 100
+  } else {
+    verticalScrollPercent.value = Number(Math.max(0, Math.min(100, (y / maxScroll) * 100)).toFixed(2))
+  }
+
+  if (pendingRestore.value) return
+
+  if (maxScroll > 0 && y >= maxScroll - 24) {
+    currentPage.value = pageUrls.value.length
+    return
+  }
+  if (y <= 8) {
+    currentPage.value = 1
+    return
+  }
+
+  const anchorY = vh * 0.35
+  let detectedIdx: number | null = null
+  let closestIdx = 0
+  let closestDist = Number.POSITIVE_INFINITY
+
+  for (let idx = 0; idx < pageUrls.value.length; idx++) {
+    const el = verticalRefs.get(idx)
+    if (!el) continue
+    const rect = el.getBoundingClientRect()
+    if (rect.top <= anchorY && rect.bottom >= anchorY) {
+      detectedIdx = idx
+      break
+    }
+    const dist = rect.top > anchorY ? rect.top - anchorY : anchorY - rect.bottom
+    if (dist < closestDist) {
+      closestDist = dist
+      closestIdx = idx
+    }
+  }
+
+  const resolvedIdx = detectedIdx !== null ? detectedIdx : closestIdx
+  currentPage.value = Math.max(1, Math.min(pageUrls.value.length, resolvedIdx + 1))
+}
+
+function scheduleProgressUpdate() {
+  if (!import.meta.client || !isVertical.value) return
+  if (progressRafId !== null) return
+  progressRafId = requestAnimationFrame(() => {
+    progressRafId = null
+    updateVerticalProgress()
+  })
+}
+
 function completePendingRestore() {
   const target = pendingRestore.value
   cancelPendingRestore()
@@ -911,6 +986,7 @@ function completePendingRestore() {
       Math.min(pageUrls.value.length || 1, target.page || target.anchorPageIndex + 1),
     )
   }
+  scheduleProgressUpdate()
 }
 
 function areRestorePagesSettled(target: ChapterScrollState): boolean {
@@ -1053,6 +1129,7 @@ function handleScroll() {
   const y = Math.max(0, window.scrollY)
 
   if (pendingRestore.value) {
+    scheduleProgressUpdate()
     if (Date.now() < suppressScrollUntil) {
       lastScrollY = y
       return
@@ -1064,6 +1141,8 @@ function handleScroll() {
       return
     }
   }
+
+  scheduleProgressUpdate()
 
   if (Date.now() < suppressScrollUntil) {
     lastScrollY = y
@@ -1182,6 +1261,19 @@ function scrubToPosition(ev: MouseEvent) {
   currentPage.value = Math.max(1, Math.min(pageUrls.value.length, Math.round(ratio * (pageUrls.value.length - 1)) + 1))
 }
 
+function scrubVerticalToPosition(ev: MouseEvent) {
+  if (!import.meta.client || !isVertical.value || !pageUrls.value.length) return
+  const rect = (ev.currentTarget as HTMLElement).getBoundingClientRect()
+  const ratio = Math.max(0, Math.min(1, (ev.clientX - rect.left) / rect.width))
+  const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+  cancelPendingRestore()
+  suppressScrollUntil = Date.now() + 250
+  const targetY = Math.round(ratio * maxScroll)
+  lastScrollY = targetY
+  window.scrollTo({ top: targetY, behavior: 'smooth' })
+  verticalScrollPercent.value = Number((ratio * 100).toFixed(2))
+}
+
 // Swipe support
 let touchStartX = 0
 let touchStartY = 0
@@ -1240,6 +1332,7 @@ function onPageLoaded(idx: number) {
   ) {
     scheduleRestoreRealign()
   }
+  scheduleProgressUpdate()
 }
 
 function onPageError(idx: number) {
@@ -1450,8 +1543,7 @@ watch(displayedPagedIndices, () => {
   }
 })
 
-// Vertical Scroll IntersectionObservers (page tracking + progressive cache hydration)
-let observer: IntersectionObserver | null = null
+// Vertical Scroll IntersectionObserver for progressive cache hydration
 let resolveObserver: IntersectionObserver | null = null
 const verticalRefs = new Map<number, HTMLElement>()
 
@@ -1459,12 +1551,10 @@ function setVerticalPageRef(el: HTMLElement | null, idx: number) {
   if (!import.meta.client) return
   if (el) {
     verticalRefs.set(idx, el)
-    observer?.observe(el)
     resolveObserver?.observe(el)
   } else {
     const existing = verticalRefs.get(idx)
     if (existing) {
-      observer?.unobserve(existing)
       resolveObserver?.unobserve(existing)
       verticalRefs.delete(idx)
     }
@@ -1473,26 +1563,7 @@ function setVerticalPageRef(el: HTMLElement | null, idx: number) {
 
 function setupObserver() {
   if (!import.meta.client) return
-  observer?.disconnect()
   resolveObserver?.disconnect()
-
-  observer = new IntersectionObserver(
-    (entries) => {
-      if (pendingRestore.value) return
-      let bestIdx: number | null = null
-      let bestRatio = 0
-      for (const e of entries) {
-        if (e.isIntersecting && e.intersectionRatio >= bestRatio) {
-          bestRatio = e.intersectionRatio
-          bestIdx = Number((e.target as HTMLElement).dataset.pageIndex)
-        }
-      }
-      if (bestIdx !== null && !Number.isNaN(bestIdx)) {
-        currentPage.value = bestIdx + 1
-      }
-    },
-    { threshold: [0.25, 0.5, 0.75] },
-  )
 
   resolveObserver = new IntersectionObserver(
     (entries) => {
@@ -1514,7 +1585,6 @@ function setupObserver() {
   )
 
   verticalRefs.forEach((el) => {
-    observer?.observe(el)
     resolveObserver?.observe(el)
   })
 }
@@ -1540,6 +1610,7 @@ async function loadChapter(skipScrollRestore = false) {
   loadedPages.value = new Set()
   failedPages.value = new Set()
   isOfflineMode.value = false
+  verticalScrollPercent.value = 0
 
   const targetChapterId = chapterId.value
 
@@ -1651,6 +1722,7 @@ async function loadChapter(skipScrollRestore = false) {
           lastScrollY = 0
           window.scrollTo({ top: 0, behavior: 'auto' })
         }
+        scheduleProgressUpdate()
       } else {
         hydratePagesForCurrentPosition()
       }
@@ -1686,6 +1758,7 @@ function handleKeydown(ev: KeyboardEvent) {
 
 function handleResize() {
   viewportWidth.value = window.innerWidth
+  scheduleProgressUpdate()
 }
 
 watch(chapterId, (newId, oldId) => {
@@ -1712,11 +1785,11 @@ watch(isVertical, (val) => {
     nextTick(() => {
       setupObserver()
       hydratePagesForCurrentPosition()
+      scheduleProgressUpdate()
     })
   } else {
     flushScrollState()
     cancelPendingRestore()
-    observer?.disconnect()
     resolveObserver?.disconnect()
     hydratePagesForCurrentPosition()
   }
@@ -1748,6 +1821,10 @@ onBeforeUnmount(() => {
   flushScrollState()
   loadSessionId += 1
   cancelPendingRestore()
+  if (progressRafId !== null && import.meta.client) {
+    cancelAnimationFrame(progressRafId)
+    progressRafId = null
+  }
   if (scrollSaveTimer) {
     clearTimeout(scrollSaveTimer)
     scrollSaveTimer = null
@@ -1759,7 +1836,6 @@ onBeforeUnmount(() => {
   window.removeEventListener('touchmove', handleUserScrollIntent)
   window.removeEventListener('pagehide', handlePageHide)
   document.removeEventListener('visibilitychange', handleVisibilityChange)
-  observer?.disconnect()
   resolveObserver?.disconnect()
   revokeBlobs()
 })

@@ -395,6 +395,133 @@ export function useMangaDex() {
     }
   }
 
+  async function fetchRecentlyUpdatedFeed(
+    page: number,
+    pageSize: number,
+    options: {
+      contentRatings: ContentRating[]
+      excludedTagIds?: string[]
+      translatedLanguage?: string
+      hideUntranslated?: boolean
+    },
+  ): Promise<{
+    items: NormalizedManga[]
+    total: number
+    limit: number
+    offset: number
+  }> {
+    const offset = (page - 1) * pageSize
+    const neededCount = offset + pageSize
+    const ratings = options.contentRatings?.length
+      ? options.contentRatings
+      : (['safe', 'suggestive'] as ContentRating[])
+    const excludedSet = new Set(options.excludedTagIds || [])
+    const nowCutoff = Date.now() + 60 * 1000
+
+    const seen = new Map<string, { mangaId: string; chapter: string | null; updatedAt: string }>()
+    const maxChapterBatches = 4
+    let chapterOffset = 0
+    let exhausted = false
+
+    for (let batch = 0; batch < maxChapterBatches; batch++) {
+      const params = new URLSearchParams()
+      params.set('limit', '100')
+      params.set('offset', String(chapterOffset))
+      params.append('includes[]', 'manga')
+      params.set('order[readableAt]', 'desc')
+      params.set('includeFuturePublishAt', '0')
+      ratings.forEach((r) => params.append('contentRating[]', r))
+      if (options.translatedLanguage && options.hideUntranslated !== false) {
+        params.append('translatedLanguage[]', options.translatedLanguage)
+      }
+
+      const res = await apiGet<ChapterListResponse>('/chapter', params, 60 * 1000)
+      const list = res.data || []
+
+      for (const rawCh of list) {
+        const readableAt = rawCh.attributes.readableAt || rawCh.attributes.publishAt || rawCh.attributes.createdAt
+        const ts = new Date(readableAt).getTime()
+        if (!Number.isNaN(ts) && ts > nowCutoff) continue
+
+        const mangaRel = rawCh.relationships.find((r) => r.type === 'manga')
+        if (!mangaRel?.id || seen.has(mangaRel.id)) continue
+
+        if (excludedSet.size > 0) {
+          const relTags = (mangaRel.attributes?.tags as Array<{ id?: string }> | undefined) || []
+          if (relTags.some((t) => t.id && excludedSet.has(t.id))) continue
+        }
+
+        const chNum = rawCh.attributes.chapter && rawCh.attributes.chapter.trim()
+          ? rawCh.attributes.chapter.trim()
+          : null
+
+        seen.set(mangaRel.id, {
+          mangaId: mangaRel.id,
+          chapter: chNum,
+          updatedAt: readableAt,
+        })
+      }
+
+      chapterOffset += list.length
+      if (list.length < 100 || chapterOffset >= (res.total || 0)) {
+        exhausted = true
+        break
+      }
+      if (seen.size >= neededCount && batch >= 0) {
+        break
+      }
+    }
+
+    const ordered = Array.from(seen.values())
+    const pageSlice = ordered.slice(offset, offset + pageSize)
+    if (!pageSlice.length) {
+      return {
+        items: [],
+        total: ordered.length,
+        limit: pageSize,
+        offset,
+      }
+    }
+
+    const pageIds = pageSlice.map((entry) => entry.mangaId)
+    const mangaParams = new URLSearchParams()
+    mangaParams.set('limit', String(pageIds.length))
+    pageIds.forEach((id) => mangaParams.append('ids[]', id))
+    mangaParams.append('includes[]', 'cover_art')
+    mangaParams.append('includes[]', 'author')
+    mangaParams.append('includes[]', 'artist')
+    ratings.forEach((r) => mangaParams.append('contentRating[]', r))
+
+    const [mangaRes, stats] = await Promise.all([
+      apiGet<MangaListResponse>('/manga', mangaParams, 2 * 60 * 1000),
+      fetchStatistics(pageIds),
+    ])
+
+    const mangaById = new Map<string, NormalizedManga>()
+    for (const rawManga of mangaRes.data || []) {
+      mangaById.set(rawManga.id, normalizeManga(rawManga, stats[rawManga.id]))
+    }
+
+    const items: NormalizedManga[] = []
+    for (const entry of pageSlice) {
+      const m = mangaById.get(entry.mangaId)
+      if (!m) continue
+      items.push({
+        ...m,
+        lastChapter: entry.chapter || m.lastChapter,
+        updatedAt: entry.updatedAt || m.updatedAt,
+      })
+    }
+
+    const total = exhausted ? ordered.length : Math.max(ordered.length, offset + items.length)
+    return {
+      items,
+      total,
+      limit: pageSize,
+      offset,
+    }
+  }
+
   async function fetchDiscoveryFeed(
     tab: 'recent' | 'trending' | 'rising',
     page: number,
@@ -408,16 +535,7 @@ export function useMangaDex() {
   ) {
     const offset = (page - 1) * pageSize
     if (tab === 'recent') {
-      return searchManga({
-        limit: pageSize,
-        offset,
-        contentRatings: options.contentRatings,
-        excludedTagIds: options.excludedTagIds,
-        translatedLanguage: options.translatedLanguage,
-        hasAvailableChapters: options.hideUntranslated,
-        orderBy: 'latestUploadedChapter',
-        orderDir: 'desc',
-      })
+      return fetchRecentlyUpdatedFeed(page, pageSize, options)
     }
     if (tab === 'trending') {
       return searchManga({
