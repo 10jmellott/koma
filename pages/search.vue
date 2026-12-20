@@ -5,11 +5,11 @@
         <button
           type="button"
           :disabled="loadingRandom"
-          class="inline-flex items-center gap-gutter-xs rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container px-gutter-md py-gutter-xs font-label text-label-sm hover:bg-surface-variant hover:border-surface-variant active:scale-95 transition-all duration-state-change ease-state-change disabled:opacity-60"
+          class="group inline-flex items-center gap-gutter-xs rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container px-gutter-md py-gutter-xs font-label text-label-sm hover:bg-surface-variant hover:border-surface-variant active:scale-95 transition-all duration-state-change ease-state-change disabled:opacity-60"
           @click="handleSurpriseMe"
         >
           <KomaSpinner v-if="loadingRandom" size="sm" />
-          <KomaIcon v-else name="shuffle" size-class="text-body-sm" />
+          <KomaIcon v-else name="shuffle" size-class="text-body-sm transition-transform duration-surface-enter ease-spring group-hover:rotate-180" />
           <span>{{ loadingRandom ? 'Picking…' : 'Surprise Me' }}</span>
         </button>
       </template>
@@ -30,34 +30,36 @@
             type="search"
             aria-label="Search manga titles"
             placeholder="Search titles or filter by tags..."
-            class="w-full rounded-lg bg-surface-container-lowest border border-outline-variant pl-10 pr-10 py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary transition-colors duration-state-change"
+            class="w-full rounded-lg bg-surface-container-lowest border border-outline-variant pl-10 pr-10 py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary transition-all duration-state-change"
             @keydown.enter="runSearch(1)"
           >
-          <button
-            v-if="query"
-            type="button"
-            aria-label="Clear search query"
-            class="absolute right-2.5 inline-flex items-center justify-center w-6 h-6 rounded-full text-on-surface-variant hover:bg-surface-container"
-            @click="query = ''; runSearch(1)"
-          >
-            <KomaIcon name="close" size-class="text-body-md" />
-          </button>
+          <Transition name="fade-scale">
+            <button
+              v-if="query"
+              type="button"
+              aria-label="Clear search query"
+              class="absolute right-2.5 inline-flex items-center justify-center w-6 h-6 rounded-full text-on-surface-variant hover:bg-surface-container active:scale-90 transition-all duration-state-change"
+              @click="query = ''; runSearch(1)"
+            >
+              <KomaIcon name="close" size-class="text-body-md" />
+            </button>
+          </Transition>
         </div>
 
         <!-- Filter Options Panel (starts collapsed; embeds Filters / Tags as a section) -->
         <div
           aria-labelledby="filter-options-heading"
-          class="rounded-lg bg-surface-container-lowest border border-outline-variant px-gutter-md py-gutter-sm flex flex-col"
+          class="rounded-lg bg-surface-container-lowest border border-outline-variant px-gutter-md py-gutter-sm flex flex-col transition-colors duration-state-change"
         >
           <div
-            class="flex items-center justify-between gap-gutter-sm"
+            class="flex items-center justify-between gap-gutter-sm transition-all duration-surface-enter"
             :class="optionsExpanded ? 'border-b border-outline-variant pb-gutter-sm' : ''"
           >
             <button
               type="button"
               :aria-expanded="optionsExpanded"
               aria-controls="filter-options-body"
-              class="flex-1 flex items-center gap-gutter-xs text-left min-w-0"
+              class="flex-1 flex items-center gap-gutter-xs text-left min-w-0 active:scale-[0.99] transition-transform duration-state-change"
               @click="optionsExpanded = !optionsExpanded"
             >
               <KomaIcon name="tune" size-class="text-title-sm text-on-surface shrink-0" />
@@ -69,22 +71,21 @@
               </span>
               <KomaIcon
                 name="expand_more"
-                size-class="text-title-sm text-on-surface-variant transition-transform duration-surface-enter shrink-0"
+                size-class="text-title-sm text-on-surface-variant transition-transform duration-surface-enter ease-spring shrink-0"
                 :class="optionsExpanded ? 'rotate-180' : ''"
               />
             </button>
             <button
               type="button"
-              class="font-label text-label-sm text-primary hover:underline shrink-0"
+              class="font-label text-label-sm text-primary hover:underline active:scale-95 transition-transform duration-state-change shrink-0"
               @click="resetAllFilters"
             >
               Reset all
             </button>
           </div>
 
-          <Transition name="collapse">
+          <KomaCollapse :open="optionsExpanded">
             <div
-              v-if="optionsExpanded"
               id="filter-options-body"
               class="pt-gutter-md pb-gutter-xs flex flex-col gap-gutter-md"
             >
@@ -176,7 +177,7 @@
                   <div class="flex items-center gap-gutter-xs shrink-0">
                     <button
                       type="button"
-                      class="rounded-full bg-surface-container-low border border-outline-variant px-gutter-sm py-0.5 font-mono text-mono-sm text-on-surface-variant hover:text-on-surface transition-colors duration-state-change"
+                      class="rounded-full bg-surface-container-low border border-outline-variant px-gutter-sm py-0.5 font-mono text-mono-sm text-on-surface-variant hover:text-on-surface active:scale-95 transition-all duration-state-change"
                       @click="includedTagsMode = includedTagsMode === 'AND' ? 'OR' : 'AND'"
                     >
                       {{ includedTagsMode }}
@@ -189,16 +190,15 @@
                     >
                       <KomaIcon
                         name="expand_more"
-                        size-class="text-title-md transition-transform duration-surface-enter ease-surface-enter"
+                        size-class="text-title-md transition-transform duration-surface-enter ease-spring"
                         :class="tagsExpanded ? 'rotate-180' : ''"
                       />
                     </button>
                   </div>
                 </div>
 
-                <Transition name="collapse">
+                <KomaCollapse :open="tagsExpanded">
                   <div
-                    v-if="tagsExpanded"
                     id="filters-body"
                     class="pt-gutter-xs flex flex-col gap-gutter-md"
                   >
@@ -233,7 +233,7 @@
                           v-for="tag in genreTags"
                           :key="tag.id"
                           type="button"
-                          class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change active:scale-95"
+                          class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change ease-spring hover:-translate-y-[0.5px] active:scale-[0.94]"
                           :class="tagChipClass(tag.id)"
                           @click="cycleTag(tag.id)"
                         >
@@ -255,7 +255,7 @@
                           v-for="tag in formatTags"
                           :key="tag.id"
                           type="button"
-                          class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change active:scale-95"
+                          class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change ease-spring hover:-translate-y-[0.5px] active:scale-[0.94]"
                           :class="tagChipClass(tag.id)"
                           @click="cycleTag(tag.id)"
                         >
@@ -279,25 +279,27 @@
                         </span>
                         <KomaIcon
                           name="expand_more"
-                          size-class="text-title-sm text-on-surface-variant transition-transform duration-surface-enter"
+                          size-class="text-title-sm text-on-surface-variant transition-transform duration-surface-enter ease-spring"
                           :class="showThemes ? 'rotate-180' : ''"
                         />
                       </button>
-                      <div v-if="showThemes" class="pt-gutter-xs flex flex-wrap gap-1.5">
-                        <button
-                          v-for="tag in otherTags"
-                          :key="tag.id"
-                          type="button"
-                          class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change active:scale-95"
-                          :class="tagChipClass(tag.id)"
-                          @click="cycleTag(tag.id)"
-                        >
-                          <span>{{ tagChipPrefix(tag.id) }}{{ tag.name }}</span>
-                        </button>
-                      </div>
+                      <KomaCollapse :open="showThemes">
+                        <div class="pt-gutter-xs flex flex-wrap gap-1.5">
+                          <button
+                            v-for="tag in otherTags"
+                            :key="tag.id"
+                            type="button"
+                            class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change ease-spring hover:-translate-y-[0.5px] active:scale-[0.94]"
+                            :class="tagChipClass(tag.id)"
+                            @click="cycleTag(tag.id)"
+                          >
+                            <span>{{ tagChipPrefix(tag.id) }}{{ tag.name }}</span>
+                          </button>
+                        </div>
+                      </KomaCollapse>
                     </div>
                   </div>
-                </Transition>
+                </KomaCollapse>
               </div>
 
               <!-- Toggles & Apply -->
@@ -319,7 +321,7 @@
                 </button>
               </div>
             </div>
-          </Transition>
+          </KomaCollapse>
         </div>
       </section>
 

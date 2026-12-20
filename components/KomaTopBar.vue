@@ -9,15 +9,15 @@
           v-if="showBack"
           type="button"
           :aria-label="backLabel"
-          class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:bg-surface-container active:scale-95 transition-all duration-state-change ease-state-change shrink-0"
+          class="group inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:bg-surface-container active:scale-90 transition-all duration-state-change ease-state-change shrink-0"
           @click="handleBack"
         >
-          <KomaIcon name="arrow_back" size-class="text-title-md" />
+          <KomaIcon name="arrow_back" size-class="text-title-md transition-transform duration-state-change group-hover:-translate-x-0.5" />
         </button>
 
         <NuxtLink
           to="/"
-          class="inline-flex items-center gap-gutter-sm group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm"
+          class="inline-flex items-center gap-gutter-sm group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm active:scale-[0.98] transition-transform duration-state-change"
           aria-label="Koma home"
         >
           <KomaLogo size="md" />
@@ -33,14 +33,14 @@
           to="/settings"
           aria-label="Settings"
           :aria-current="route.path === '/settings' ? 'page' : undefined"
-          class="inline-flex items-center justify-center w-10 h-10 rounded-full border transition-all duration-state-change ease-state-change active:scale-95"
+          class="group inline-flex items-center justify-center w-10 h-10 rounded-full border transition-all duration-state-change ease-state-change active:scale-90"
           :class="
             route.path === '/settings'
               ? 'bg-secondary-container text-on-secondary-container border-outline-variant'
               : 'bg-surface-container-low text-on-surface border-outline-variant hover:bg-surface-container'
           "
         >
-          <KomaIcon name="tune" size-class="text-title-md" />
+          <KomaIcon name="tune" size-class="text-title-md transition-transform duration-surface-enter ease-spring group-hover:rotate-45" />
         </NuxtLink>
       </div>
     </header>
@@ -48,7 +48,7 @@
     <!-- Consistent Page Title & Context Row -->
     <div
       v-if="title || $slots.actions"
-      class="px-page-margin pt-gutter-lg pb-gutter-xs flex items-center justify-between gap-gutter-md"
+      class="px-page-margin pt-gutter-lg pb-gutter-xs flex items-center justify-between gap-gutter-md panel-enter"
     >
       <div v-if="title" class="flex flex-col min-w-0">
         <component

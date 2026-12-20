@@ -1,6 +1,6 @@
 <template>
   <div class="rounded-lg bg-surface-container-low border border-outline-variant p-gutter-xl flex flex-col items-center text-center gap-gutter-sm panel-enter">
-    <span class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-surface-container text-on-surface-variant border border-outline-variant">
+    <span class="badge-pop inline-flex items-center justify-center w-11 h-11 rounded-full bg-surface-container text-on-surface-variant border border-outline-variant">
       <KomaIcon :name="icon" size-class="text-headline-md" />
     </span>
     <div class="flex flex-col gap-gutter-xs max-w-xs">

@@ -19,8 +19,11 @@
 
     <main class="px-page-margin pt-gutter-md flex flex-col gap-gutter-xl">
       <!-- Key Private Metrics -->
-      <section aria-label="Reading summary" class="grid grid-cols-2 gap-gutter-md items-stretch panel-enter">
-        <div class="h-full rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-sm">
+      <section aria-label="Reading summary" class="grid grid-cols-2 gap-gutter-md items-stretch">
+        <div
+          class="stagger-item h-full rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-sm"
+          style="--stagger-index: 0"
+        >
           <span class="font-label text-label-sm text-on-surface-variant">Current Streak</span>
           <div class="flex items-baseline gap-gutter-xs">
             <span class="font-headline text-display-lg-mobile text-primary tabular-nums">
@@ -35,7 +38,10 @@
           </span>
         </div>
 
-        <div class="h-full rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-sm">
+        <div
+          class="stagger-item h-full rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-sm"
+          style="--stagger-index: 1"
+        >
           <span class="font-label text-label-sm text-on-surface-variant">Chapters This Month</span>
           <div class="flex items-baseline gap-gutter-xs">
             <span class="font-headline text-display-lg-mobile text-on-surface tabular-nums">
@@ -52,7 +58,8 @@
       <!-- Chapters Read Per Month -->
       <section
         aria-labelledby="monthly-heading"
-        class="rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-md flex flex-col gap-gutter-md"
+        class="stagger-item rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-md flex flex-col gap-gutter-md"
+        style="--stagger-index: 2"
       >
         <div class="flex items-baseline justify-between">
           <h2 id="monthly-heading" class="font-title text-title-sm text-on-surface">
@@ -93,7 +100,8 @@
       <!-- Favorite Genres -->
       <section
         aria-labelledby="genres-heading"
-        class="rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-md flex flex-col gap-gutter-md"
+        class="stagger-item rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-md flex flex-col gap-gutter-md"
+        style="--stagger-index: 3"
       >
         <h2 id="genres-heading" class="font-title text-title-sm text-on-surface">Favorite Genres</h2>
 
@@ -111,9 +119,9 @@
             </div>
             <div class="w-full h-1.5 rounded-full bg-surface-container overflow-hidden">
               <div
-                class="h-full rounded-full transition-all duration-surface-enter"
+                class="h-full rounded-full bar-grow-x transition-all duration-surface-enter"
                 :class="genreBarColor(idx)"
-                :style="{ width: `${Math.max(4, genre.percent)}%` }"
+                :style="{ width: `${Math.max(4, genre.percent)}%`, '--stagger-index': idx }"
               />
             </div>
           </div>
@@ -127,7 +135,8 @@
       <!-- Local Pace Summary -->
       <section
         aria-labelledby="pace-heading"
-        class="rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-md flex flex-col gap-gutter-md"
+        class="stagger-item rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-md flex flex-col gap-gutter-md"
+        style="--stagger-index: 4"
       >
         <div class="flex items-center justify-between">
           <h2 id="pace-heading" class="font-title text-title-sm text-on-surface">Local Pace Index</h2>

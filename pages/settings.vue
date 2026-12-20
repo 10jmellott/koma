@@ -463,10 +463,10 @@
         <div class="rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col divide-y divide-outline-variant">
           <NuxtLink
             to="/downloads"
-            class="p-gutter-md flex items-center justify-between gap-gutter-md hover:bg-surface-container-low transition-colors duration-state-change ease-state-change"
+            class="group p-gutter-md flex items-center justify-between gap-gutter-md hover:bg-surface-container-low active:scale-[0.99] transition-all duration-state-change ease-state-change"
           >
             <div class="flex items-center gap-gutter-md min-w-0">
-              <KomaIcon name="download_for_offline" size-class="text-title-md text-primary shrink-0" />
+              <KomaIcon name="download_for_offline" size-class="text-title-md text-primary shrink-0 transition-transform duration-surface-enter ease-spring group-hover:scale-110" />
               <div class="flex flex-col min-w-0">
                 <span class="font-label text-label-lg text-on-surface">Offline Downloads &amp; Cache</span>
                 <span class="font-body text-body-sm text-on-surface-variant">
@@ -474,15 +474,15 @@
                 </span>
               </div>
             </div>
-            <KomaIcon name="chevron_right" size-class="text-title-md text-on-surface-variant shrink-0" />
+            <KomaIcon name="chevron_right" size-class="text-title-md text-on-surface-variant shrink-0 transition-transform duration-state-change group-hover:translate-x-0.5" />
           </NuxtLink>
 
           <NuxtLink
             to="/insights"
-            class="p-gutter-md flex items-center justify-between gap-gutter-md hover:bg-surface-container-low transition-colors duration-state-change ease-state-change"
+            class="group p-gutter-md flex items-center justify-between gap-gutter-md hover:bg-surface-container-low active:scale-[0.99] transition-all duration-state-change ease-state-change"
           >
             <div class="flex items-center gap-gutter-md min-w-0">
-              <KomaIcon name="bar_chart" size-class="text-title-md text-primary shrink-0" />
+              <KomaIcon name="bar_chart" size-class="text-title-md text-primary shrink-0 transition-transform duration-surface-enter ease-spring group-hover:scale-110" />
               <div class="flex flex-col min-w-0">
                 <span class="font-label text-label-lg text-on-surface">Private Reading Insights</span>
                 <span class="font-body text-body-sm text-on-surface-variant">
@@ -490,7 +490,7 @@
                 </span>
               </div>
             </div>
-            <KomaIcon name="chevron_right" size-class="text-title-md text-on-surface-variant shrink-0" />
+            <KomaIcon name="chevron_right" size-class="text-title-md text-on-surface-variant shrink-0 transition-transform duration-state-change group-hover:translate-x-0.5" />
           </NuxtLink>
         </div>
       </section>

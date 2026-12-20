@@ -1,7 +1,7 @@
 <template>
   <NuxtLink
     :to="to"
-    class="group rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-md pr-gutter-md hover:bg-surface-container-low active:scale-[0.99] transition-all duration-state-change ease-state-change"
+    class="group koma-card-hover rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-md pr-gutter-md hover:bg-surface-container-low hover:border-outline/60"
   >
     <div class="flex items-stretch gap-gutter-md min-w-0 flex-1">
       <KomaCoverImage

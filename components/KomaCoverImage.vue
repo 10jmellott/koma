@@ -8,7 +8,7 @@
       class="absolute inset-0 flex items-center justify-center pointer-events-none"
       aria-hidden="true"
     >
-      <div class="absolute inset-0 bg-surface-container animate-pulse" />
+      <div class="absolute inset-0 bg-surface-container koma-shimmer" />
       <KomaSpinner size="sm" class="relative text-on-surface-variant/60" />
     </div>
 
@@ -19,8 +19,8 @@
       loading="lazy"
       decoding="async"
       referrerpolicy="no-referrer"
-      class="w-full h-full object-cover transition-opacity duration-surface-enter ease-surface-enter"
-      :class="loaded ? 'opacity-100' : 'opacity-0'"
+      class="w-full h-full object-cover transition-all duration-300 ease-surface-enter"
+      :class="loaded ? 'opacity-100 scale-100 group-hover:scale-[1.04]' : 'opacity-0 scale-[1.03]'"
       @load="loaded = true"
       @error="handleImageError"
     >
