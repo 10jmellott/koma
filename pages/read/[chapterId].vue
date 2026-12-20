@@ -1,6 +1,6 @@
 <template>
   <div
-    class="min-h-screen overflow-x-hidden transition-colors duration-surface-enter ease-surface-enter select-none"
+    class="min-h-screen overflow-x-clip transition-colors duration-surface-enter ease-surface-enter select-none"
     :class="canvasRootClass"
     :style="canvasBgStyle"
   >
@@ -10,7 +10,9 @@
     >
       <!-- Minimalist Top HUD -->
       <header
-        class="px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm border-b sticky top-0 z-30 transition-all duration-surface-enter"
+        data-reader-hud="top"
+        :data-hud-visible="hudVisible"
+        class="px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm border-b sticky top-0 z-30 transition-all duration-surface-enter ease-surface-enter"
         :class="[hudSurfaceClass, hudVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-full pointer-events-none']"
       >
         <div class="flex items-center gap-gutter-sm min-w-0">
@@ -135,7 +137,7 @@
           v-else-if="isVertical"
           class="flex-1 flex flex-col px-gutter-xs py-gutter-sm"
           :class="settings.verticalPageGap === 'seamless' ? 'gap-0' : 'gap-gutter-xs'"
-          @click="hudVisible = !hudVisible"
+          @click="toggleHud"
         >
           <div
             v-for="(url, idx) in pageUrls"
@@ -216,6 +218,7 @@
                 :to="`/read/${nextChapter.id}`"
                 class="rounded-full px-gutter-lg py-gutter-xs font-label text-label-sm"
                 :class="hudActiveBtnClass"
+                @click="onNextChapterNavigate"
               >
                 Next Ch. {{ nextChapter.chapter || '' }}
               </NuxtLink>
@@ -235,13 +238,14 @@
         <div
           v-else
           class="flex-1 flex flex-col justify-center gap-gutter-md px-gutter-xs py-gutter-md relative"
+          @click="toggleHud"
           @touchstart.passive="onTouchStart"
           @touchend.passive="onTouchEnd"
         >
           <div
             class="w-full relative rounded-sm overflow-hidden border flex items-center justify-center min-h-[60vh]"
             :class="[skeletonBoxClass, isRtl && displayedPagedIndices.length > 1 ? 'flex-row-reverse' : 'flex-row']"
-            @click="onPagedCanvasTap"
+            @click.stop="onPagedCanvasTap"
           >
             <template v-for="idx in displayedPagedIndices" :key="`${chapterId}-p-${idx}-${retryNonce[idx] || 0}`">
               <div class="relative flex items-center justify-center flex-1 overflow-hidden">
@@ -445,7 +449,9 @@
 
       <!-- Minimalist Bottom HUD -->
       <footer
-        class="px-page-margin py-gutter-md border-t flex items-center gap-gutter-md sticky bottom-0 z-30 pb-safe transition-all duration-surface-enter"
+        data-reader-hud="bottom"
+        :data-hud-visible="hudVisible"
+        class="px-page-margin py-gutter-md border-t flex items-center gap-gutter-md sticky bottom-0 z-30 pb-safe transition-all duration-surface-enter ease-surface-enter"
         :class="[hudSurfaceClass, hudVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none']"
       >
         <template v-if="!isVertical">
@@ -490,6 +496,7 @@
                   :to="`/read/${nextChapter.id}`"
                   class="font-label text-label-sm hover:underline"
                   :class="hudAccentClass"
+                  @click="onNextChapterNavigate"
                 >
                   Next Ch. {{ nextChapter.chapter || '' }}
                 </NuxtLink>
@@ -534,6 +541,7 @@
             :to="`/read/${nextChapter.id}`"
             class="rounded-full px-gutter-md py-gutter-xs font-label text-label-sm hover:opacity-90 transition-opacity duration-state-change shrink-0"
             :class="hudActiveBtnClass"
+            @click="onNextChapterNavigate"
           >
             Next Ch. {{ nextChapter.chapter || '' }}
           </NuxtLink>
@@ -726,6 +734,97 @@ const pageFitImgClass = computed(() => {
   return 'w-full h-auto object-contain'
 })
 
+const pendingAutoHide = useState<boolean>('koma:readerAutoHideNext', () => false)
+
+let lastScrollY = 0
+let scrollAccum = 0
+let lastScrollDir: 'up' | 'down' | null = null
+let wasAtBottom = false
+let suppressScrollUntil = 0
+
+const HIDE_SCROLL_THRESHOLD = 44
+const SHOW_SCROLL_THRESHOLD = 36
+const BOTTOM_THRESHOLD = 64
+
+function setHudVisible(visible: boolean) {
+  hudVisible.value = visible
+  if (!visible) {
+    ergonomicsOpen.value = false
+  }
+}
+
+function toggleHud() {
+  setHudVisible(!hudVisible.value)
+  scrollAccum = 0
+  lastScrollDir = null
+  if (import.meta.client) {
+    lastScrollY = Math.max(0, window.scrollY)
+  }
+}
+
+function onNextChapterNavigate() {
+  pendingAutoHide.value = true
+  setHudVisible(false)
+  scrollAccum = 0
+  lastScrollDir = null
+  wasAtBottom = false
+  suppressScrollUntil = Date.now() + 500
+}
+
+function handleScroll() {
+  if (!import.meta.client) return
+  const y = Math.max(0, window.scrollY)
+
+  if (Date.now() < suppressScrollUntil) {
+    lastScrollY = y
+    return
+  }
+
+  const docHeight = document.documentElement.scrollHeight
+  const viewportHeight = window.innerHeight
+  const maxScroll = Math.max(0, docHeight - viewportHeight)
+  const atBottom = maxScroll > 40 && y >= maxScroll - BOTTOM_THRESHOLD
+
+  // Auto-show when reaching the bottom of the page
+  if (atBottom && !wasAtBottom && !loading.value) {
+    wasAtBottom = true
+    scrollAccum = 0
+    lastScrollDir = null
+    setHudVisible(true)
+    lastScrollY = y
+    return
+  }
+  if (!atBottom) {
+    wasAtBottom = false
+  }
+
+  // Keep HUD visible while user is adjusting the ergonomics sheet
+  if (ergonomicsOpen.value) {
+    lastScrollY = y
+    return
+  }
+
+  const dy = y - lastScrollY
+  lastScrollY = y
+
+  if (Math.abs(dy) < 1) return
+
+  const dir: 'up' | 'down' = dy > 0 ? 'down' : 'up'
+  if (dir !== lastScrollDir) {
+    lastScrollDir = dir
+    scrollAccum = 0
+  }
+  scrollAccum += Math.abs(dy)
+
+  if (dir === 'down' && y > 48 && scrollAccum >= HIDE_SCROLL_THRESHOLD) {
+    if (hudVisible.value) setHudVisible(false)
+    scrollAccum = 0
+  } else if (dir === 'up' && (scrollAccum >= SHOW_SCROLL_THRESHOLD || y <= 8)) {
+    if (!hudVisible.value) setHudVisible(true)
+    scrollAccum = 0
+  }
+}
+
 // Navigation honoring RTL/LTR
 const pageStep = computed(() => (isDoubleSpreadActive.value ? 2 : 1))
 
@@ -735,6 +834,7 @@ function goNextPage() {
   } else if (currentPage.value < pageUrls.value.length) {
     currentPage.value = pageUrls.value.length
   } else if (nextChapter.value) {
+    onNextChapterNavigate()
     router.push(`/read/${nextChapter.value.id}`)
   }
 }
@@ -778,7 +878,7 @@ function onPagedCanvasTap(ev: MouseEvent) {
   } else if (relX > 0.7) {
     stepRight()
   } else {
-    hudVisible.value = !hudVisible.value
+    toggleHud()
   }
 }
 
@@ -1049,7 +1149,18 @@ function handleResize() {
   viewportWidth.value = window.innerWidth
 }
 
-watch(chapterId, () => {
+watch(chapterId, (newId, oldId) => {
+  if (oldId && newId !== oldId) {
+    if (pendingAutoHide.value) {
+      setHudVisible(false)
+      pendingAutoHide.value = false
+    }
+    scrollAccum = 0
+    lastScrollDir = null
+    wasAtBottom = false
+    suppressScrollUntil = Date.now() + 500
+    lastScrollY = 0
+  }
   loadChapter()
   if (import.meta.client) window.scrollTo({ top: 0 })
 })
@@ -1060,14 +1171,22 @@ watch(isVertical, (val) => {
 })
 
 onMounted(() => {
+  if (pendingAutoHide.value) {
+    setHudVisible(false)
+    pendingAutoHide.value = false
+    suppressScrollUntil = Date.now() + 500
+  }
+  lastScrollY = Math.max(0, window.scrollY)
   window.addEventListener('keydown', handleKeydown)
   window.addEventListener('resize', handleResize)
+  window.addEventListener('scroll', handleScroll, { passive: true })
   loadChapter()
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown)
   window.removeEventListener('resize', handleResize)
+  window.removeEventListener('scroll', handleScroll)
   observer?.disconnect()
   revokeBlobs()
 })
