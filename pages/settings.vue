@@ -161,35 +161,73 @@
         </div>
 
         <div class="rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-md flex flex-col gap-gutter-md">
-          <!-- Included Genres -->
+          <span class="font-body text-body-sm text-on-surface-variant">
+            Tap once to prefer (+), tap again to mute (−) across discovery rails, tap again to clear.
+          </span>
+
+          <!-- All Genres -->
           <div class="flex flex-col gap-gutter-xs">
-            <span class="font-label text-label-lg text-on-surface">Preferred genres</span>
-            <span class="font-body text-body-sm text-on-surface-variant">
-              Highlighted across discovery and search suggestions
-            </span>
-            <div class="pt-gutter-xs flex flex-wrap gap-gutter-xs" role="group" aria-label="Preferred genres">
+            <div class="flex items-baseline justify-between">
+              <span class="font-label text-label-lg text-on-surface">Genres</span>
+              <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                {{ genreOptions.length }}
+              </span>
+            </div>
+            <div class="pt-gutter-xs flex flex-wrap gap-gutter-xs" role="group" aria-label="Genre preferences">
               <KomaChip
-                v-for="tag in curatedGenres"
+                v-for="tag in genreOptions"
                 :key="tag"
                 interactive
-                :active="settings.preferredTagNames.includes(tag)"
-                :variant="settings.preferredTagNames.includes(tag) ? 'primary' : 'default'"
-                @click="togglePreferredTag(tag)"
+                :active="tagState(tag) !== 'none'"
+                :variant="tagChipVariant(tag)"
+                @click="cycleTagPreference(tag)"
               >
-                {{ tag }}
+                <span>{{ tagStatePrefix(tag) }}{{ tag }}</span>
+                <KomaIcon
+                  v-if="tagState(tag) === 'excluded'"
+                  name="block"
+                  size-class="text-label-sm"
+                />
               </KomaChip>
             </div>
           </div>
 
-          <!-- Excluded Tags -->
+          <!-- All Formats -->
           <div class="flex flex-col gap-gutter-xs border-t border-outline-variant pt-gutter-sm">
-            <span class="font-label text-label-lg text-on-surface">Excluded tags</span>
-            <span class="font-body text-body-sm text-on-surface-variant">
-              Hidden from discovery rails unless explicitly searched
-            </span>
-            <div class="pt-gutter-xs flex flex-wrap gap-gutter-xs" role="group" aria-label="Excluded tags">
+            <div class="flex items-baseline justify-between">
+              <span class="font-label text-label-lg text-on-surface">Formats</span>
+              <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                {{ formatOptions.length }}
+              </span>
+            </div>
+            <div class="pt-gutter-xs flex flex-wrap gap-gutter-xs" role="group" aria-label="Format preferences">
               <KomaChip
-                v-for="tag in curatedExcluded"
+                v-for="tag in formatOptions"
+                :key="tag"
+                interactive
+                :active="tagState(tag) !== 'none'"
+                :variant="tagChipVariant(tag)"
+                @click="cycleTagPreference(tag)"
+              >
+                <span>{{ tagStatePrefix(tag) }}{{ tag }}</span>
+                <KomaIcon
+                  v-if="tagState(tag) === 'excluded'"
+                  name="block"
+                  size-class="text-label-sm"
+                />
+              </KomaChip>
+            </div>
+          </div>
+
+          <!-- Content Warnings -->
+          <div class="flex flex-col gap-gutter-xs border-t border-outline-variant pt-gutter-sm">
+            <span class="font-label text-label-lg text-on-surface">Content warnings</span>
+            <span class="font-body text-body-sm text-on-surface-variant">
+              Muted tags stay hidden from discovery rails unless explicitly searched
+            </span>
+            <div class="pt-gutter-xs flex flex-wrap gap-gutter-xs" role="group" aria-label="Muted content warnings">
+              <KomaChip
+                v-for="tag in contentWarningOptions"
                 :key="tag"
                 interactive
                 :active="settings.excludedTagNames.includes(tag)"
@@ -395,7 +433,8 @@
 <script setup lang="ts">
 import type { ContentRating } from '~/types/mangadex'
 import type { PageFitMode, ReaderMode, SearchSortKey, ThemeMode } from '~/composables/useKomaSettings'
-import { formatBytes, formatLanguageCode } from '~/utils/format'
+import { formatBytes, formatLanguageCode, pickLocalized } from '~/utils/format'
+import { FALLBACK_CONTENT_TAGS, FALLBACK_FORMATS, FALLBACK_GENRES } from '~/utils/tags'
 
 useHead({
   title: 'Koma — Settings',
@@ -409,13 +448,14 @@ const {
   lastSavedLabel,
   updateSetting,
   toggleContentRating,
-  togglePreferredTag,
   toggleExcludedTag,
+  cycleTagPreference,
   resetDefaults,
 } = useKomaSettings()
 
 const { continueReadingList, clearReadingHistory } = useKomaLibrary()
 const { totalCachedBytes } = useOfflineDownloads()
+const { fetchTags } = useMangaDex()
 
 const isStandalone = computed(() => {
   if (!import.meta.client) return false
@@ -438,9 +478,59 @@ const ratingOptions: Array<{ value: ContentRating; label: string }> = [
   { value: 'pornographic', label: '18+' },
 ]
 
-const curatedGenres = ['Mystery', 'Fantasy', 'Historical', 'Sci-Fi', 'Action', 'Slice of Life', 'Adventure', 'Romance']
-const curatedExcluded = ['Gore', 'Harem', 'Isekai', 'Horror']
+const genreOptions = ref<string[]>([...FALLBACK_GENRES])
+const formatOptions = ref<string[]>([...FALLBACK_FORMATS])
+const contentWarningOptions = ref<string[]>([...FALLBACK_CONTENT_TAGS])
 const languages = ['en', 'es', 'fr', 'pt-br', 'ja']
+
+function tagState(tag: string): 'preferred' | 'excluded' | 'none' {
+  if (settings.value.preferredTagNames.includes(tag)) return 'preferred'
+  if (settings.value.excludedTagNames.includes(tag)) return 'excluded'
+  return 'none'
+}
+
+function tagChipVariant(tag: string): 'primary' | 'exclude' | 'default' {
+  const s = tagState(tag)
+  if (s === 'preferred') return 'primary'
+  if (s === 'excluded') return 'exclude'
+  return 'default'
+}
+
+function tagStatePrefix(tag: string): string {
+  const s = tagState(tag)
+  if (s === 'preferred') return '+ '
+  if (s === 'excluded') return '− '
+  return ''
+}
+
+onMounted(async () => {
+  try {
+    const rawTags = await fetchTags()
+    const genres = rawTags
+      .filter((t) => t.attributes.group === 'genre')
+      .map((t) => pickLocalized(t.attributes.name, 'en'))
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b))
+    const formats = rawTags
+      .filter((t) => t.attributes.group === 'format')
+      .map((t) => pickLocalized(t.attributes.name, 'en'))
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b))
+    const contentTags = rawTags
+      .filter((t) => t.attributes.group === 'content')
+      .map((t) => pickLocalized(t.attributes.name, 'en'))
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b))
+
+    if (genres.length) genreOptions.value = genres
+    if (formats.length) formatOptions.value = formats
+    if (contentTags.length) {
+      contentWarningOptions.value = Array.from(new Set([...contentTags, 'Harem']))
+    }
+  } catch {
+    // Fallback lists are already populated
+  }
+})
 
 const sortCycle: Array<{ value: SearchSortKey; label: string }> = [
   { value: 'rating', label: 'Bayesian Rating' },

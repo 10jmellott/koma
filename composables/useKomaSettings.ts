@@ -177,6 +177,29 @@ export function useKomaSettings() {
     updateSetting('excludedTagNames', Array.from(current), 'Tags · Updated')
   }
 
+  function cycleTagPreference(tagName: string) {
+    const isPref = settings.value.preferredTagNames.includes(tagName)
+    const isExc = settings.value.excludedTagNames.includes(tagName)
+    if (!isPref && !isExc) {
+      settings.value = {
+        ...settings.value,
+        preferredTagNames: [...settings.value.preferredTagNames, tagName],
+      }
+    } else if (isPref) {
+      settings.value = {
+        ...settings.value,
+        preferredTagNames: settings.value.preferredTagNames.filter((t) => t !== tagName),
+        excludedTagNames: [...settings.value.excludedTagNames, tagName],
+      }
+    } else {
+      settings.value = {
+        ...settings.value,
+        excludedTagNames: settings.value.excludedTagNames.filter((t) => t !== tagName),
+      }
+    }
+    persist('Tags · Updated')
+  }
+
   function resetDefaults() {
     settings.value = {
       ...DEFAULT_SETTINGS,
@@ -197,6 +220,7 @@ export function useKomaSettings() {
     toggleContentRating,
     togglePreferredTag,
     toggleExcludedTag,
+    cycleTagPreference,
     resetDefaults,
   }
 }

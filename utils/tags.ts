@@ -1,0 +1,48 @@
+export const FALLBACK_GENRES: string[] = [
+  'Action',
+  'Adventure',
+  "Boys' Love",
+  'Comedy',
+  'Crime',
+  'Drama',
+  'Fantasy',
+  "Girls' Love",
+  'Historical',
+  'Horror',
+  'Isekai',
+  'Magical Girls',
+  'Mecha',
+  'Medical',
+  'Mystery',
+  'Philosophical',
+  'Psychological',
+  'Romance',
+  'Sci-Fi',
+  'Slice of Life',
+  'Sports',
+  'Superhero',
+  'Thriller',
+  'Tragedy',
+  'Wuxia',
+]
+
+export const FALLBACK_FORMATS: string[] = [
+  '4-Koma',
+  'Adaptation',
+  'Anthology',
+  'Award Winning',
+  'Doujinshi',
+  'Fan Colored',
+  'Full Color',
+  'Long Strip',
+  'Official Colored',
+  'Oneshot',
+  'Self-Published',
+  'Web Comic',
+]
+
+export const FALLBACK_CONTENT_TAGS: string[] = [
+  'Gore',
+  'Sexual Violence',
+  'Harem',
+]
