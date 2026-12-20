@@ -86,8 +86,13 @@
 
         <!-- Loading Chapter State -->
         <div v-if="loading" class="px-page-margin py-section flex flex-col items-center justify-center gap-gutter-md">
-          <div class="w-full aspect-[3/4] max-w-md rounded-sm border flex flex-col items-center justify-center gap-gutter-md animate-pulse" :class="skeletonBoxClass">
-            <KomaIcon name="auto_stories" size-class="text-headline-lg opacity-60" />
+          <div
+            class="w-full aspect-[3/4] max-w-md rounded-sm border flex flex-col items-center justify-center gap-gutter-md relative overflow-hidden p-gutter-xl"
+            :class="skeletonBoxClass"
+          >
+            <div class="absolute inset-0 animate-pulse bg-current opacity-[0.04] pointer-events-none" />
+            <KomaSpinner size="lg" :class="hudAccentClass" />
+            <div class="w-1/2 h-2 rounded-full bg-current opacity-15 animate-pulse" />
             <span class="font-mono text-mono-sm tabular-nums opacity-75">Loading chapter pages…</span>
           </div>
         </div>
@@ -124,7 +129,7 @@
               <button
                 type="button"
                 class="rounded-full bg-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm"
-                @click="loadChapter"
+                @click="loadChapter()"
               >
                 Retry chapter
               </button>
@@ -135,30 +140,29 @@
         <!-- CONTINUOUS VERTICAL SCROLL MODE -->
         <div
           v-else-if="isVertical"
-          class="flex-1 flex flex-col px-gutter-xs py-gutter-sm"
-          :class="settings.verticalPageGap === 'seamless' ? 'gap-0' : 'gap-gutter-xs'"
+          class="flex-1 flex flex-col px-0"
+          :class="settings.verticalPageGap === 'seamless' ? 'gap-0 py-0' : 'gap-gutter-xs py-gutter-xs'"
           @click="toggleHud"
         >
           <div
-            v-for="(url, idx) in pageUrls"
+            v-for="(_, idx) in pageUrls"
             :key="`${chapterId}-v-${idx}-${retryNonce[idx] || 0}`"
             :ref="(el) => setVerticalPageRef(el as HTMLElement | null, idx)"
             :data-page-index="idx"
             class="w-full overflow-hidden flex items-center justify-center relative"
             :class="[
-              settings.verticalPageGap === 'seamless' ? '' : 'rounded-sm border',
-              skeletonBoxClass,
+              !loadedPages.has(idx) ? pageSkeletonBgClass : '',
               !loadedPages.has(idx) && !failedPages.has(idx) ? 'min-h-[340px]' : '',
             ]"
           >
             <img
-              v-if="!failedPages.has(idx)"
-              :src="url"
+              v-if="!failedPages.has(idx) && resolvedPageUrls[idx]"
+              :src="resolvedPageUrls[idx]"
               :alt="`${headerTitle} Page ${idx + 1}`"
-              loading="lazy"
+              :loading="shouldLoadEagerly(idx) ? 'eager' : 'lazy'"
               decoding="async"
               referrerpolicy="no-referrer"
-              class="transition-all duration-surface-enter"
+              class="block transition-all duration-surface-enter"
               :class="[
                 pageFitImgClass,
                 settings.autoCropMargins ? 'scale-[1.03]' : '',
@@ -168,13 +172,14 @@
               @error="onPageError(idx)"
             >
 
-            <!-- Lazy Skeleton Overlay -->
+            <!-- Lazy Skeleton + Spinner Overlay -->
             <div
               v-if="!loadedPages.has(idx) && !failedPages.has(idx)"
-              class="absolute inset-0 flex flex-col items-center justify-center gap-gutter-sm animate-pulse p-gutter-xl"
+              class="absolute inset-0 flex flex-col items-center justify-center gap-gutter-sm p-gutter-xl"
             >
-              <KomaIcon name="image" size-class="text-headline-lg opacity-50" />
-              <div class="w-2/3 h-2.5 rounded-full bg-current opacity-15" />
+              <div class="absolute inset-0 animate-pulse bg-current opacity-[0.04] pointer-events-none" />
+              <KomaSpinner size="lg" :class="hudAccentClass" />
+              <div class="w-1/2 h-2 rounded-full bg-current opacity-15 animate-pulse" />
               <span class="font-mono text-mono-sm tabular-nums opacity-70">
                 Loading page {{ idx + 1 }} / {{ pageUrls.length }}…
               </span>
@@ -190,7 +195,7 @@
               <span class="font-mono text-mono-sm">Page {{ idx + 1 }} failed to load</span>
               <button
                 type="button"
-                class="rounded-full px-gutter-md py-gutter-xs font-label text-label-sm"
+                class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm"
                 :class="hudActiveBtnClass"
                 @click="retryPage(idx)"
               >
@@ -216,7 +221,7 @@
               <NuxtLink
                 v-if="nextChapter"
                 :to="`/read/${nextChapter.id}`"
-                class="rounded-full px-gutter-lg py-gutter-xs font-label text-label-sm"
+                class="rounded-full border px-gutter-lg py-gutter-xs font-label text-label-sm"
                 :class="hudActiveBtnClass"
                 @click="onNextChapterNavigate"
               >
@@ -225,7 +230,7 @@
               <NuxtLink
                 v-else-if="mangaId"
                 :to="`/manga/${mangaId}`"
-                class="rounded-full px-gutter-lg py-gutter-xs font-label text-label-sm"
+                class="rounded-full border px-gutter-lg py-gutter-xs font-label text-label-sm"
                 :class="hudActiveBtnClass"
               >
                 Back to Series
@@ -237,25 +242,28 @@
         <!-- PAGED MODE (RTL / LTR + Optional Double-Page Spread) -->
         <div
           v-else
-          class="flex-1 flex flex-col justify-center gap-gutter-md px-gutter-xs py-gutter-md relative"
+          class="flex-1 flex flex-col justify-center px-0 py-0 relative"
           @click="toggleHud"
           @touchstart.passive="onTouchStart"
           @touchend.passive="onTouchEnd"
         >
           <div
-            class="w-full relative rounded-sm overflow-hidden border flex items-center justify-center min-h-[60vh]"
-            :class="[skeletonBoxClass, isRtl && displayedPagedIndices.length > 1 ? 'flex-row-reverse' : 'flex-row']"
+            class="w-full relative overflow-hidden flex items-center justify-center min-h-[60vh]"
+            :class="[
+              displayedPagedIndices.some((idx) => !loadedPages.has(idx)) ? pageSkeletonBgClass : '',
+              isRtl && displayedPagedIndices.length > 1 ? 'flex-row-reverse' : 'flex-row',
+            ]"
             @click.stop="onPagedCanvasTap"
           >
             <template v-for="idx in displayedPagedIndices" :key="`${chapterId}-p-${idx}-${retryNonce[idx] || 0}`">
               <div class="relative flex items-center justify-center flex-1 overflow-hidden">
                 <img
-                  v-if="!failedPages.has(idx)"
-                  :src="pageUrls[idx]"
+                  v-if="!failedPages.has(idx) && resolvedPageUrls[idx]"
+                  :src="resolvedPageUrls[idx]"
                   :alt="`${headerTitle} Page ${idx + 1}`"
                   decoding="async"
                   referrerpolicy="no-referrer"
-                  class="transition-all duration-surface-enter ease-surface-enter"
+                  class="block transition-all duration-surface-enter ease-surface-enter"
                   :class="[
                     pageFitImgClass,
                     settings.autoCropMargins ? 'scale-[1.03]' : '',
@@ -267,9 +275,11 @@
 
                 <div
                   v-if="!loadedPages.has(idx) && !failedPages.has(idx)"
-                  class="absolute inset-0 flex flex-col items-center justify-center gap-gutter-sm animate-pulse p-gutter-xl"
+                  class="absolute inset-0 flex flex-col items-center justify-center gap-gutter-sm p-gutter-xl"
                 >
-                  <KomaIcon name="image" size-class="text-headline-lg opacity-50" />
+                  <div class="absolute inset-0 animate-pulse bg-current opacity-[0.04] pointer-events-none" />
+                  <KomaSpinner size="lg" :class="hudAccentClass" />
+                  <div class="w-1/2 h-2 rounded-full bg-current opacity-15 animate-pulse" />
                   <span class="font-mono text-mono-sm tabular-nums opacity-70">
                     Loading page {{ idx + 1 }} / {{ pageUrls.length }}…
                   </span>
@@ -284,7 +294,7 @@
                   <span class="font-mono text-mono-sm">Page {{ idx + 1 }} failed to load</span>
                   <button
                     type="button"
-                    class="rounded-full px-gutter-md py-gutter-xs font-label text-label-sm"
+                    class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm"
                     :class="hudActiveBtnClass"
                     @click="retryPage(idx)"
                   >
@@ -322,7 +332,7 @@
                   v-for="bg in bgOptions"
                   :key="bg.value"
                   type="button"
-                  class="rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-colors duration-state-change"
+                  class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm transition-colors duration-state-change"
                   :class="settings.readerBackground === bg.value ? hudActiveBtnClass : hudPillClass"
                   @click="updateSetting('readerBackground', bg.value)"
                 >
@@ -337,7 +347,7 @@
               <div class="flex items-center gap-gutter-xs">
                 <button
                   type="button"
-                  class="rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-colors duration-state-change"
+                  class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm transition-colors duration-state-change"
                   :class="settings.verticalPageGap === 'tight' ? hudActiveBtnClass : hudPillClass"
                   @click="updateSetting('verticalPageGap', 'tight')"
                 >
@@ -345,7 +355,7 @@
                 </button>
                 <button
                   type="button"
-                  class="rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-colors duration-state-change"
+                  class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm transition-colors duration-state-change"
                   :class="settings.verticalPageGap === 'seamless' ? hudActiveBtnClass : hudPillClass"
                   @click="updateSetting('verticalPageGap', 'seamless')"
                 >
@@ -430,7 +440,7 @@
               <button
                 type="button"
                 :disabled="isOfflineMode || Boolean(currentDownloadJob)"
-                class="rounded-full px-gutter-md py-gutter-xs font-label text-label-sm disabled:opacity-60"
+                class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm disabled:opacity-60"
                 :class="hudActiveBtnClass"
                 @click="downloadCurrentChapter"
               >
@@ -539,7 +549,7 @@
           <NuxtLink
             v-if="nextChapter"
             :to="`/read/${nextChapter.id}`"
-            class="rounded-full px-gutter-md py-gutter-xs font-label text-label-sm hover:opacity-90 transition-opacity duration-state-change shrink-0"
+            class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm hover:opacity-90 transition-opacity duration-state-change shrink-0"
             :class="hudActiveBtnClass"
             @click="onNextChapterNavigate"
           >
@@ -548,7 +558,7 @@
           <NuxtLink
             v-else-if="mangaId"
             :to="`/manga/${mangaId}`"
-            class="rounded-full px-gutter-md py-gutter-xs font-label text-label-sm hover:opacity-90 transition-opacity duration-state-change shrink-0"
+            class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm hover:opacity-90 transition-opacity duration-state-change shrink-0"
             :class="hudActiveBtnClass"
           >
             Series
@@ -560,6 +570,8 @@
 </template>
 
 <script setup lang="ts">
+import { onBeforeRouteLeave } from 'vue-router'
+import type { ChapterScrollState } from '~/composables/useKomaLibrary'
 import type { NormalizedChapter, NormalizedManga } from '~/types/mangadex'
 
 definePageMeta({
@@ -571,19 +583,21 @@ const router = useRouter()
 const chapterId = computed(() => String(route.params.chapterId))
 
 const { settings, resolvedTheme, updateSetting } = useKomaSettings()
-const { recordProgress, getProgress } = useKomaLibrary()
+const { recordProgress, getProgress, saveChapterScroll, getChapterScroll } = useKomaLibrary()
 const {
   isChapterCached,
   getJobForChapter,
   getOfflineChapterPages,
   enqueueChapterDownload,
 } = useOfflineDownloads()
+const { fetchCachedImageUrl } = useDeviceCache()
 const { fetchChapterById, fetchMangaById, fetchMangaFeed, fetchAtHomeServer } = useMangaDex()
 
 const chapter = ref<NormalizedChapter | null>(null)
 const manga = ref<NormalizedManga | null>(null)
 const siblingChapters = ref<NormalizedChapter[]>([])
 const pageUrls = ref<string[]>([])
+const resolvedPageUrls = ref<string[]>([])
 const rawAtHome = ref<{ pages: string[]; dataSaverPages: string[] } | null>(null)
 const isOfflineMode = ref(false)
 const blobUrlsToRevoke = ref<string[]>([])
@@ -702,26 +716,31 @@ const hudMutedClass = computed(() =>
 const hudAccentClass = computed(() => (isDarkCanvas.value ? 'text-[#A0CAFC]' : 'text-primary'))
 const hudBtnClass = computed(() =>
   isDarkCanvas.value
-    ? 'bg-[#1E2023] text-[#E2E2E6] hover:bg-[#282A2D]'
-    : 'bg-surface-container text-on-surface hover:bg-surface-container-high',
+    ? 'bg-[#1E2023] border border-transparent text-[#E2E2E6] hover:bg-[#282A2D]'
+    : 'bg-surface-container border border-transparent text-on-surface hover:bg-surface-container-high',
 )
 const hudActiveBtnClass = computed(() =>
-  isDarkCanvas.value ? 'bg-[#A0CAFC] text-[#003257]' : 'bg-primary text-on-primary',
+  isDarkCanvas.value
+    ? 'bg-[#A0CAFC] border border-[#A0CAFC] text-[#003257]'
+    : 'bg-primary border border-primary text-on-primary',
 )
 const hudPillClass = computed(() =>
   isDarkCanvas.value
-    ? 'bg-[#1E2023] border-[#42474F] text-[#E2E2E6] hover:bg-[#282A2D]'
-    : 'bg-surface-container border-outline-variant text-on-surface hover:bg-surface-container-high',
+    ? 'bg-[#1E2023] border border-[#42474F] text-[#E2E2E6] hover:bg-[#282A2D]'
+    : 'bg-surface-container border border-outline-variant text-on-surface hover:bg-surface-container-high',
 )
 const hudAccentPillClass = computed(() =>
   isDarkCanvas.value
-    ? 'bg-[#A0CAFC]/15 text-[#A0CAFC] border-[#A0CAFC]/35'
-    : 'bg-primary/15 text-primary border-primary/35',
+    ? 'bg-[#A0CAFC]/15 text-[#A0CAFC] border border-[#A0CAFC]/35'
+    : 'bg-primary/15 text-primary border border-primary/35',
 )
 const skeletonBoxClass = computed(() =>
   isDarkCanvas.value
     ? 'border-[#42474F] bg-[#1E2023]'
     : 'border-outline-variant bg-surface-container',
+)
+const pageSkeletonBgClass = computed(() =>
+  isDarkCanvas.value ? 'bg-[#1E2023]' : 'bg-surface-container',
 )
 const progressTrackClass = computed(() =>
   isDarkCanvas.value ? 'bg-[#333538]' : 'bg-surface-container-highest',
@@ -746,6 +765,251 @@ const HIDE_SCROLL_THRESHOLD = 44
 const SHOW_SCROLL_THRESHOLD = 36
 const BOTTOM_THRESHOLD = 64
 
+// Exact scroll depth recording & anchor-locked restoration state
+const SCROLL_SAVE_THROTTLE_MS = 150
+let activeLoadedChapterId: string | null = null
+const pendingRestore = ref<ChapterScrollState | null>(null)
+let pendingRestoreNeedsMoreHeight = false
+let restoreRafId: number | null = null
+let restoreSafetyTimer: ReturnType<typeof setTimeout> | null = null
+let lastProgrammaticScrollY = 0
+let scrollSaveTimer: ReturnType<typeof setTimeout> | null = null
+let lastScrollSaveAt = 0
+
+function shouldLoadEagerly(idx: number): boolean {
+  if (idx <= 1) return true
+  if (pendingRestore.value && idx <= pendingRestore.value.anchorPageIndex + 1) {
+    return true
+  }
+  return false
+}
+
+function captureVerticalScrollSnapshot(): Omit<ChapterScrollState, 'updatedAt'> | null {
+  if (!import.meta.client || !isVertical.value || loading.value) return null
+  if (!activeLoadedChapterId || !pageUrls.value.length) return null
+
+  const scrollY = Math.max(0, Math.round(window.scrollY))
+  const docHeight = document.documentElement.scrollHeight
+  const maxScroll = Math.max(0, docHeight - window.innerHeight)
+  const scrollRatio = maxScroll > 0 ? Number(Math.max(0, Math.min(1, scrollY / maxScroll)).toFixed(6)) : 0
+
+  let anchorPageIndex = 0
+  let anchorPageOffsetRatio = 0
+  let found = false
+
+  for (let idx = 0; idx < pageUrls.value.length; idx++) {
+    const el = verticalRefs.get(idx)
+    if (!el) continue
+    const rect = el.getBoundingClientRect()
+    if (rect.top <= 0 && rect.bottom > 0) {
+      anchorPageIndex = idx
+      anchorPageOffsetRatio = Number(
+        Math.max(0, Math.min(1, -rect.top / Math.max(1, rect.height))).toFixed(6),
+      )
+      found = true
+      break
+    }
+    if (rect.bottom > 0) {
+      anchorPageIndex = idx
+      anchorPageOffsetRatio = 0
+      found = true
+      break
+    }
+  }
+
+  if (!found && pageUrls.value.length > 0) {
+    anchorPageIndex = pageUrls.value.length - 1
+    anchorPageOffsetRatio = 1
+  }
+
+  return {
+    chapterId: activeLoadedChapterId,
+    page: Math.max(1, Math.min(pageUrls.value.length, anchorPageIndex + 1)),
+    scrollY,
+    scrollRatio,
+    anchorPageIndex,
+    anchorPageOffsetRatio,
+    totalPages: pageUrls.value.length,
+  }
+}
+
+function persistScrollStateNow() {
+  if (pendingRestore.value) return
+  const snap = captureVerticalScrollSnapshot()
+  if (!snap) return
+  lastScrollSaveAt = Date.now()
+  saveChapterScroll(snap)
+}
+
+function scheduleScrollPersist() {
+  if (!import.meta.client || !isVertical.value || loading.value || pendingRestore.value) return
+  const now = Date.now()
+  const elapsed = now - lastScrollSaveAt
+  if (elapsed >= SCROLL_SAVE_THROTTLE_MS) {
+    if (scrollSaveTimer) {
+      clearTimeout(scrollSaveTimer)
+      scrollSaveTimer = null
+    }
+    persistScrollStateNow()
+  } else if (!scrollSaveTimer) {
+    scrollSaveTimer = setTimeout(() => {
+      scrollSaveTimer = null
+      persistScrollStateNow()
+    }, SCROLL_SAVE_THROTTLE_MS - elapsed)
+  }
+}
+
+function flushScrollState() {
+  if (scrollSaveTimer) {
+    clearTimeout(scrollSaveTimer)
+    scrollSaveTimer = null
+  }
+  if (!pendingRestore.value) {
+    persistScrollStateNow()
+    saveReadingProgress()
+  }
+}
+
+function cancelPendingRestore() {
+  pendingRestore.value = null
+  pendingRestoreNeedsMoreHeight = false
+  if (restoreRafId !== null && import.meta.client) {
+    cancelAnimationFrame(restoreRafId)
+    restoreRafId = null
+  }
+  if (restoreSafetyTimer) {
+    clearTimeout(restoreSafetyTimer)
+    restoreSafetyTimer = null
+  }
+}
+
+function completePendingRestore() {
+  const target = pendingRestore.value
+  cancelPendingRestore()
+  if (import.meta.client) {
+    lastScrollY = Math.max(0, window.scrollY)
+    scrollAccum = 0
+    lastScrollDir = null
+    suppressScrollUntil = Date.now() + 250
+  }
+  if (target) {
+    currentPage.value = Math.max(
+      1,
+      Math.min(pageUrls.value.length || 1, target.page || target.anchorPageIndex + 1),
+    )
+  }
+}
+
+function areRestorePagesSettled(target: ChapterScrollState): boolean {
+  if (!pageUrls.value.length) return true
+  const lastIdx = Math.min(
+    pageUrls.value.length - 1,
+    pendingRestoreNeedsMoreHeight ? target.anchorPageIndex + 1 : target.anchorPageIndex,
+  )
+  for (let i = 0; i <= lastIdx; i++) {
+    if (!loadedPages.value.has(i) && !failedPages.value.has(i)) {
+      return false
+    }
+  }
+  return true
+}
+
+function computeRestoreTargetY(target: ChapterScrollState): { desiredY: number; maxScroll: number } {
+  const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+  if (target.anchorPageIndex === 0 && target.anchorPageOffsetRatio <= 0 && target.scrollY > 0) {
+    return { desiredY: Math.round(target.scrollY), maxScroll }
+  }
+  const clampedIdx = Math.max(0, Math.min(pageUrls.value.length - 1, target.anchorPageIndex))
+  const el = verticalRefs.get(clampedIdx)
+  if (el) {
+    const rect = el.getBoundingClientRect()
+    const elDocTop = rect.top + window.scrollY
+    let desiredY = Math.round(elDocTop + target.anchorPageOffsetRatio * rect.height)
+    if (
+      clampedIdx === pageUrls.value.length - 1 &&
+      target.anchorPageOffsetRatio >= 0.99 &&
+      target.scrollY > desiredY
+    ) {
+      desiredY = Math.round(target.scrollY)
+    }
+    return { desiredY, maxScroll }
+  }
+  if (target.scrollY > 0) {
+    return { desiredY: Math.round(target.scrollY), maxScroll }
+  }
+  return { desiredY: Math.round(target.scrollRatio * maxScroll), maxScroll }
+}
+
+function applyPendingRestore() {
+  if (!import.meta.client || !pendingRestore.value || !isVertical.value) return
+  const target = pendingRestore.value
+  const { desiredY, maxScroll } = computeRestoreTargetY(target)
+  pendingRestoreNeedsMoreHeight = desiredY > maxScroll + 2
+  const clampedY = Math.max(0, Math.min(maxScroll, desiredY))
+
+  suppressScrollUntil = Date.now() + 350
+  lastProgrammaticScrollY = clampedY
+  lastScrollY = clampedY
+  scrollAccum = 0
+  lastScrollDir = null
+  window.scrollTo({ top: clampedY, behavior: 'auto' })
+
+  if (areRestorePagesSettled(target)) {
+    if (restoreRafId !== null) cancelAnimationFrame(restoreRafId)
+    restoreRafId = requestAnimationFrame(() => {
+      restoreRafId = null
+      if (!pendingRestore.value) return
+      const { desiredY: finalDesired, maxScroll: finalMax } = computeRestoreTargetY(pendingRestore.value)
+      const finalY = Math.max(0, Math.min(finalMax, finalDesired))
+      suppressScrollUntil = Date.now() + 300
+      lastProgrammaticScrollY = finalY
+      lastScrollY = finalY
+      window.scrollTo({ top: finalY, behavior: 'auto' })
+      completePendingRestore()
+    })
+  }
+}
+
+function scheduleRestoreRealign() {
+  if (!import.meta.client || !pendingRestore.value) return
+  if (restoreRafId !== null) cancelAnimationFrame(restoreRafId)
+  nextTick(() => {
+    if (!pendingRestore.value) return
+    restoreRafId = requestAnimationFrame(() => {
+      restoreRafId = null
+      applyPendingRestore()
+    })
+  })
+}
+
+function startPendingRestore(saved: ChapterScrollState) {
+  cancelPendingRestore()
+  pendingRestore.value = saved
+  suppressScrollUntil = Date.now() + 1000
+  restoreSafetyTimer = setTimeout(() => {
+    if (pendingRestore.value) {
+      applyPendingRestore()
+      completePendingRestore()
+    }
+  }, 8000)
+}
+
+function handleUserScrollIntent() {
+  if (pendingRestore.value) {
+    cancelPendingRestore()
+  }
+}
+
+function handleVisibilityChange() {
+  if (import.meta.client && document.visibilityState === 'hidden') {
+    flushScrollState()
+  }
+}
+
+function handlePageHide() {
+  flushScrollState()
+}
+
 function setHudVisible(visible: boolean) {
   hudVisible.value = visible
   if (!visible) {
@@ -768,17 +1032,33 @@ function onNextChapterNavigate() {
   scrollAccum = 0
   lastScrollDir = null
   wasAtBottom = false
-  suppressScrollUntil = Date.now() + 500
+  suppressScrollUntil = Date.now() + 600
 }
 
 function handleScroll() {
   if (!import.meta.client) return
   const y = Math.max(0, window.scrollY)
 
+  if (pendingRestore.value) {
+    if (Date.now() < suppressScrollUntil) {
+      lastScrollY = y
+      return
+    }
+    if (Math.abs(y - lastProgrammaticScrollY) > 24) {
+      cancelPendingRestore()
+    } else {
+      lastScrollY = y
+      return
+    }
+  }
+
   if (Date.now() < suppressScrollUntil) {
     lastScrollY = y
     return
   }
+
+  // Record exact scroll depth continuously in vertical mode
+  scheduleScrollPersist()
 
   const docHeight = document.documentElement.scrollHeight
   const viewportHeight = window.innerHeight
@@ -923,11 +1203,17 @@ function toggleDataSaver() {
   const next = !settings.value.dataSaver
   updateSetting('dataSaver', next)
   if (!isOfflineMode.value && rawAtHome.value) {
-    pageUrls.value = next && rawAtHome.value.dataSaverPages.length
+    loadSessionId += 1
+    resolvingIndices.clear()
+    revokeBlobs()
+    const nextPages = next && rawAtHome.value.dataSaverPages.length
       ? rawAtHome.value.dataSaverPages
       : rawAtHome.value.pages
+    pageUrls.value = nextPages
+    resolvedPageUrls.value = Array(nextPages.length).fill('')
     loadedPages.value = new Set()
     failedPages.value = new Set()
+    hydratePagesForCurrentPosition()
   }
 }
 
@@ -935,12 +1221,24 @@ function onPageLoaded(idx: number) {
   const next = new Set(loadedPages.value)
   next.add(idx)
   loadedPages.value = next
+  if (
+    pendingRestore.value &&
+    (idx <= pendingRestore.value.anchorPageIndex || pendingRestoreNeedsMoreHeight)
+  ) {
+    scheduleRestoreRealign()
+  }
 }
 
 function onPageError(idx: number) {
   const next = new Set(failedPages.value)
   next.add(idx)
   failedPages.value = next
+  if (
+    pendingRestore.value &&
+    (idx <= pendingRestore.value.anchorPageIndex || pendingRestoreNeedsMoreHeight)
+  ) {
+    scheduleRestoreRealign()
+  }
 }
 
 function retryPage(idx: number) {
@@ -953,6 +1251,18 @@ function retryPage(idx: number) {
   retryNonce.value = {
     ...retryNonce.value,
     [idx]: (retryNonce.value[idx] || 0) + 1,
+  }
+  if (!isOfflineMode.value) {
+    const existingUrl = resolvedPageUrls.value[idx]
+    if (existingUrl && existingUrl.startsWith('blob:')) {
+      URL.revokeObjectURL(existingUrl)
+      blobUrlsToRevoke.value = blobUrlsToRevoke.value.filter((u) => u !== existingUrl)
+    }
+    const nextResolved = resolvedPageUrls.value.slice()
+    nextResolved[idx] = ''
+    resolvedPageUrls.value = nextResolved
+    resolvingIndices.delete(idx)
+    void ensurePageResolved(idx)
   }
 }
 
@@ -970,19 +1280,131 @@ async function downloadCurrentChapter() {
   })
 }
 
-// Preload next 3 pages in paged mode
-function preloadUpcomingPages() {
-  if (!import.meta.client || !settings.value.preloadPages || isVertical.value) return
-  for (let i = currentPage.value; i < Math.min(pageUrls.value.length, currentPage.value + 3); i++) {
-    const img = new Image()
-    img.referrerPolicy = 'no-referrer'
-    img.src = pageUrls.value[i]
+// Progressive 7-day device page caching via Cache API
+let loadSessionId = 0
+const resolvingIndices = new Set<number>()
+
+async function ensurePageResolved(idx: number): Promise<string | null> {
+  if (!import.meta.client) return null
+  if (idx < 0 || idx >= pageUrls.value.length) return null
+  if (isOfflineMode.value) return resolvedPageUrls.value[idx] || pageUrls.value[idx] || null
+  if (resolvedPageUrls.value[idx]) return resolvedPageUrls.value[idx]
+  if (resolvingIndices.has(idx)) return null
+
+  const rawUrl = pageUrls.value[idx]
+  if (!rawUrl) return null
+
+  const session = loadSessionId
+  resolvingIndices.add(idx)
+  try {
+    const res = await fetchCachedImageUrl('pages', rawUrl)
+    if (session !== loadSessionId) {
+      if (res.isBlob) URL.revokeObjectURL(res.url)
+      return null
+    }
+    if (res.isBlob) {
+      blobUrlsToRevoke.value.push(res.url)
+    }
+    const next = resolvedPageUrls.value.slice()
+    next[idx] = res.url
+    resolvedPageUrls.value = next
+    return res.url
+  } catch {
+    if (session !== loadSessionId) return null
+    const next = resolvedPageUrls.value.slice()
+    next[idx] = rawUrl
+    resolvedPageUrls.value = next
+    return rawUrl
+  } finally {
+    if (session === loadSessionId) {
+      resolvingIndices.delete(idx)
+    }
+  }
+}
+
+async function resolvePagesBatch(indices: number[], concurrency = 4) {
+  if (!import.meta.client || isOfflineMode.value) return
+  const session = loadSessionId
+  const queue = Array.from(new Set(indices)).filter(
+    (idx) =>
+      idx >= 0 &&
+      idx < pageUrls.value.length &&
+      !resolvedPageUrls.value[idx] &&
+      !resolvingIndices.has(idx),
+  )
+  if (!queue.length) return
+
+  let cursor = 0
+  const workers = Array.from({ length: Math.min(concurrency, queue.length) }, async () => {
+    while (cursor < queue.length && session === loadSessionId) {
+      const idx = queue[cursor++]
+      await ensurePageResolved(idx)
+    }
+  })
+  await Promise.all(workers)
+}
+
+function hydratePagesForCurrentPosition() {
+  if (!import.meta.client || isOfflineMode.value || !pageUrls.value.length) return
+
+  if (isVertical.value) {
+    if (pendingRestore.value) {
+      const anchor = Math.max(0, Math.min(pageUrls.value.length - 1, pendingRestore.value.anchorPageIndex))
+      const targetIndices: number[] = []
+      // Resolve anchor and all preceding pages so exact layout heights settle quickly
+      for (let i = 0; i <= Math.min(pageUrls.value.length - 1, anchor + 2); i++) {
+        targetIndices.push(i)
+      }
+      void resolvePagesBatch(targetIndices, 5)
+    } else {
+      const start = Math.max(0, currentPage.value - 2)
+      const end = Math.min(pageUrls.value.length - 1, Math.max(4, currentPage.value + 3))
+      const targetIndices: number[] = []
+      for (let i = start; i <= end; i++) targetIndices.push(i)
+      void resolvePagesBatch(targetIndices, 4)
+    }
+    return
+  }
+
+  // Paged mode: immediately resolve visible pages, then cache + warm next 3 pages
+  const visible = displayedPagedIndices.value
+  for (const idx of visible) {
+    void ensurePageResolved(idx)
+  }
+  if (settings.value.preloadPages) {
+    const lastVisible = visible[visible.length - 1] ?? Math.max(0, currentPage.value - 1)
+    const upcoming: number[] = []
+    for (let i = lastVisible + 1; i < Math.min(pageUrls.value.length, lastVisible + 4); i++) {
+      upcoming.push(i)
+    }
+    void resolvePagesBatch(upcoming, 3).then(() => {
+      for (const idx of upcoming) {
+        const url = resolvedPageUrls.value[idx]
+        if (url) {
+          const img = new Image()
+          img.referrerPolicy = 'no-referrer'
+          img.src = url
+        }
+      }
+    })
   }
 }
 
 // Track reading progress locally
 function saveReadingProgress() {
   if (!chapter.value || !mangaId.value || !pageUrls.value.length) return
+  let scrollY: number | undefined
+  let scrollRatio: number | undefined
+  if (isVertical.value && import.meta.client) {
+    if (pendingRestore.value) {
+      scrollY = pendingRestore.value.scrollY
+      scrollRatio = pendingRestore.value.scrollRatio
+    } else {
+      scrollY = Math.max(0, Math.round(window.scrollY))
+      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
+      scrollRatio = maxScroll > 0 ? Number(Math.max(0, Math.min(1, scrollY / maxScroll)).toFixed(6)) : 0
+    }
+  }
   recordProgress({
     mangaId: mangaId.value,
     mangaTitle: manga.value?.title || chapter.value.mangaTitle || 'Manga',
@@ -997,16 +1419,27 @@ function saveReadingProgress() {
     chapterTitle: chapter.value.title,
     page: currentPage.value,
     totalPages: pageUrls.value.length,
+    scrollY,
+    scrollRatio,
   })
 }
 
 watch(currentPage, () => {
-  preloadUpcomingPages()
-  saveReadingProgress()
+  hydratePagesForCurrentPosition()
+  if (!pendingRestore.value) {
+    saveReadingProgress()
+  }
 })
 
-// Vertical Scroll IntersectionObserver
+watch(displayedPagedIndices, () => {
+  if (!isVertical.value) {
+    hydratePagesForCurrentPosition()
+  }
+})
+
+// Vertical Scroll IntersectionObservers (page tracking + progressive cache hydration)
 let observer: IntersectionObserver | null = null
+let resolveObserver: IntersectionObserver | null = null
 const verticalRefs = new Map<number, HTMLElement>()
 
 function setVerticalPageRef(el: HTMLElement | null, idx: number) {
@@ -1014,10 +1447,12 @@ function setVerticalPageRef(el: HTMLElement | null, idx: number) {
   if (el) {
     verticalRefs.set(idx, el)
     observer?.observe(el)
+    resolveObserver?.observe(el)
   } else {
     const existing = verticalRefs.get(idx)
     if (existing) {
       observer?.unobserve(existing)
+      resolveObserver?.unobserve(existing)
       verticalRefs.delete(idx)
     }
   }
@@ -1026,8 +1461,11 @@ function setVerticalPageRef(el: HTMLElement | null, idx: number) {
 function setupObserver() {
   if (!import.meta.client) return
   observer?.disconnect()
+  resolveObserver?.disconnect()
+
   observer = new IntersectionObserver(
     (entries) => {
+      if (pendingRestore.value) return
       let bestIdx: number | null = null
       let bestRatio = 0
       for (const e of entries) {
@@ -1042,7 +1480,30 @@ function setupObserver() {
     },
     { threshold: [0.25, 0.5, 0.75] },
   )
-  verticalRefs.forEach((el) => observer?.observe(el))
+
+  resolveObserver = new IntersectionObserver(
+    (entries) => {
+      if (isOfflineMode.value) return
+      const toResolve: number[] = []
+      for (const e of entries) {
+        if (e.isIntersecting) {
+          const idx = Number((e.target as HTMLElement).dataset.pageIndex)
+          if (!Number.isNaN(idx)) {
+            toResolve.push(idx, idx + 1, idx + 2)
+          }
+        }
+      }
+      if (toResolve.length) {
+        void resolvePagesBatch(toResolve, 4)
+      }
+    },
+    { rootMargin: '1400px 0px', threshold: 0 },
+  )
+
+  verticalRefs.forEach((el) => {
+    observer?.observe(el)
+    resolveObserver?.observe(el)
+  })
 }
 
 function revokeBlobs() {
@@ -1052,90 +1513,155 @@ function revokeBlobs() {
   blobUrlsToRevoke.value = []
 }
 
-async function loadChapter() {
+async function loadChapter(skipScrollRestore = false) {
+  const session = ++loadSessionId
+  cancelPendingRestore()
+  activeLoadedChapterId = null
+  resolvingIndices.clear()
   revokeBlobs()
+
   loading.value = true
   errorMsg.value = ''
   pageUrls.value = []
+  resolvedPageUrls.value = []
   loadedPages.value = new Set()
   failedPages.value = new Set()
   isOfflineMode.value = false
 
+  const targetChapterId = chapterId.value
+
   try {
     // 1. Check offline cache first
-    const offlinePages = await getOfflineChapterPages(chapterId.value)
+    const offlinePages = await getOfflineChapterPages(targetChapterId)
+    if (session !== loadSessionId) {
+      if (offlinePages) {
+        for (const url of offlinePages) URL.revokeObjectURL(url)
+      }
+      return
+    }
     if (offlinePages && offlinePages.length) {
       isOfflineMode.value = true
-      blobUrlsToRevoke.value = offlinePages
+      blobUrlsToRevoke.value = [...offlinePages]
       pageUrls.value = offlinePages
+      resolvedPageUrls.value = [...offlinePages]
     }
 
     // 2. Fetch chapter metadata (best-effort if offline)
     try {
-      chapter.value = await fetchChapterById(chapterId.value)
+      const ch = await fetchChapterById(targetChapterId)
+      if (session !== loadSessionId) return
+      chapter.value = ch
     } catch (err) {
+      if (session !== loadSessionId) return
       if (!isOfflineMode.value) throw err
     }
 
     // 3. If not offline, fetch At-Home server pages
     if (!isOfflineMode.value && !chapter.value?.externalUrl) {
-      const atHome = await fetchAtHomeServer(chapterId.value)
+      const atHome = await fetchAtHomeServer(targetChapterId)
+      if (session !== loadSessionId) return
       rawAtHome.value = { pages: atHome.pages, dataSaverPages: atHome.dataSaverPages }
-      pageUrls.value =
+      const rawPages =
         settings.value.dataSaver && atHome.dataSaverPages.length
           ? atHome.dataSaverPages
           : atHome.pages
+      pageUrls.value = rawPages
+      resolvedPageUrls.value = Array(rawPages.length).fill('')
     }
 
-    // 4. Hydrate parent manga & sibling chapter list for prev/next chapter links
-    if (chapter.value?.mangaId) {
-      const mid = chapter.value.mangaId
-      const existingProgress = getProgress(mid)
-      if (existingProgress && existingProgress.chapterId === chapterId.value) {
+    // 4. Determine initial page & optional exact scroll restoration target
+    const savedScroll = !skipScrollRestore ? getChapterScroll(targetChapterId) : null
+    const shouldRestoreScroll =
+      !skipScrollRestore &&
+      isVertical.value &&
+      Boolean(savedScroll && (savedScroll.scrollY > 0 || savedScroll.anchorPageIndex > 0)) &&
+      pageUrls.value.length > 0
+
+    if (shouldRestoreScroll && savedScroll) {
+      currentPage.value = Math.max(
+        1,
+        Math.min(pageUrls.value.length || 1, savedScroll.page || savedScroll.anchorPageIndex + 1),
+      )
+      startPendingRestore(savedScroll)
+    } else if (!skipScrollRestore && chapter.value?.mangaId) {
+      const existingProgress = getProgress(chapter.value.mangaId)
+      if (existingProgress && existingProgress.chapterId === targetChapterId) {
         currentPage.value = Math.max(1, Math.min(pageUrls.value.length || 1, existingProgress.page))
       } else {
         currentPage.value = 1
       }
+    } else {
+      currentPage.value = 1
+    }
 
+    // 5. Hydrate parent manga & sibling chapter list for prev/next chapter links
+    if (chapter.value?.mangaId) {
+      const mid = chapter.value.mangaId
+      const lang = chapter.value.translatedLanguage || settings.value.chapterLanguage
       Promise.allSettled([
         fetchMangaById(mid).then((m) => {
+          if (session !== loadSessionId) return
           manga.value = m
           saveReadingProgress()
         }),
         fetchMangaFeed(mid, {
-          translatedLanguage: chapter.value.translatedLanguage || settings.value.chapterLanguage,
+          translatedLanguage: lang,
           limit: 100,
           orderDir: 'asc',
         }).then((feed) => {
+          if (session !== loadSessionId) return
           // Deduplicate by chapter number for clean prev/next traversal
           const seen = new Set<string>()
           siblingChapters.value = feed.chapters.filter((c) => {
             if (c.externalUrl || c.pages <= 0) return false
             const key = c.chapter || c.id
-            if (seen.has(key) && c.id !== chapterId.value) return false
+            if (seen.has(key) && c.id !== targetChapterId) return false
             seen.add(key)
             return true
           })
         }),
       ])
-    } else {
-      currentPage.value = 1
     }
 
+    activeLoadedChapterId = targetChapterId
     loading.value = false
+
     nextTick(() => {
-      if (isVertical.value) setupObserver()
-      preloadUpcomingPages()
-      saveReadingProgress()
+      if (session !== loadSessionId) return
+      if (isVertical.value) {
+        setupObserver()
+        hydratePagesForCurrentPosition()
+        if (pendingRestore.value) {
+          applyPendingRestore()
+        } else if (skipScrollRestore && import.meta.client) {
+          suppressScrollUntil = Date.now() + 500
+          lastScrollY = 0
+          window.scrollTo({ top: 0, behavior: 'auto' })
+        }
+      } else {
+        hydratePagesForCurrentPosition()
+      }
+      if (!pendingRestore.value) {
+        saveReadingProgress()
+      }
     })
   } catch (err: any) {
+    if (session !== loadSessionId) return
     errorMsg.value = err?.message || 'Unable to load chapter from MangaDex.'
     loading.value = false
   }
 }
 
 function handleKeydown(ev: KeyboardEvent) {
-  if (isVertical.value) return
+  if (isVertical.value) {
+    if (
+      pendingRestore.value &&
+      ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'Home', 'End'].includes(ev.key)
+    ) {
+      cancelPendingRestore()
+    }
+    return
+  }
   if (ev.key === 'ArrowLeft') {
     ev.preventDefault()
     stepLeft()
@@ -1150,44 +1676,78 @@ function handleResize() {
 }
 
 watch(chapterId, (newId, oldId) => {
+  let isNextChapterNav = false
   if (oldId && newId !== oldId) {
-    if (pendingAutoHide.value) {
+    flushScrollState()
+    isNextChapterNav = pendingAutoHide.value
+    if (isNextChapterNav) {
       setHudVisible(false)
       pendingAutoHide.value = false
     }
     scrollAccum = 0
     lastScrollDir = null
     wasAtBottom = false
-    suppressScrollUntil = Date.now() + 500
+    suppressScrollUntil = Date.now() + 600
     lastScrollY = 0
   }
-  loadChapter()
-  if (import.meta.client) window.scrollTo({ top: 0 })
+  if (import.meta.client) window.scrollTo({ top: 0, behavior: 'auto' })
+  void loadChapter(isNextChapterNav)
 })
 
 watch(isVertical, (val) => {
-  if (val) nextTick(() => setupObserver())
-  else observer?.disconnect()
+  if (val) {
+    nextTick(() => {
+      setupObserver()
+      hydratePagesForCurrentPosition()
+    })
+  } else {
+    flushScrollState()
+    cancelPendingRestore()
+    observer?.disconnect()
+    resolveObserver?.disconnect()
+    hydratePagesForCurrentPosition()
+  }
+})
+
+onBeforeRouteLeave(() => {
+  flushScrollState()
 })
 
 onMounted(() => {
-  if (pendingAutoHide.value) {
+  const isNextChapterNav = pendingAutoHide.value
+  if (isNextChapterNav) {
     setHudVisible(false)
     pendingAutoHide.value = false
-    suppressScrollUntil = Date.now() + 500
+    suppressScrollUntil = Date.now() + 600
   }
   lastScrollY = Math.max(0, window.scrollY)
   window.addEventListener('keydown', handleKeydown)
   window.addEventListener('resize', handleResize)
   window.addEventListener('scroll', handleScroll, { passive: true })
-  loadChapter()
+  window.addEventListener('wheel', handleUserScrollIntent, { passive: true })
+  window.addEventListener('touchmove', handleUserScrollIntent, { passive: true })
+  window.addEventListener('pagehide', handlePageHide)
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+  void loadChapter(isNextChapterNav)
 })
 
 onBeforeUnmount(() => {
+  flushScrollState()
+  loadSessionId += 1
+  cancelPendingRestore()
+  if (scrollSaveTimer) {
+    clearTimeout(scrollSaveTimer)
+    scrollSaveTimer = null
+  }
   window.removeEventListener('keydown', handleKeydown)
   window.removeEventListener('resize', handleResize)
   window.removeEventListener('scroll', handleScroll)
+  window.removeEventListener('wheel', handleUserScrollIntent)
+  window.removeEventListener('touchmove', handleUserScrollIntent)
+  window.removeEventListener('pagehide', handlePageHide)
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
   observer?.disconnect()
+  resolveObserver?.disconnect()
   revokeBlobs()
 })
 </script>

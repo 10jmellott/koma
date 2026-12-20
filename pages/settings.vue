@@ -45,7 +45,7 @@
                 class="rounded-lg py-gutter-sm px-gutter-xs font-label text-label-sm inline-flex items-center justify-center gap-gutter-xs transition-all duration-state-change ease-state-change active:scale-[0.98]"
                 :class="
                   settings.theme === opt.value
-                    ? 'bg-primary text-on-primary'
+                    ? 'bg-primary border border-primary text-on-primary'
                     : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container'
                 "
                 @click="updateSetting('theme', opt.value, `Theme · ${opt.label}`)"
@@ -70,14 +70,14 @@
             <button
               v-if="!isStandalone && $pwa?.showInstallPrompt"
               type="button"
-              class="rounded-full bg-secondary-container text-on-secondary-container px-gutter-md py-gutter-xs font-label text-label-sm hover:bg-surface-variant shrink-0"
+              class="rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container px-gutter-md py-gutter-xs font-label text-label-sm hover:bg-surface-variant hover:border-surface-variant shrink-0"
               @click="$pwa.install()"
             >
               Install
             </button>
             <span
               v-else
-              class="font-mono text-mono-sm px-gutter-sm py-0.5 rounded-full bg-secondary-container text-on-secondary-container shrink-0"
+              class="font-mono text-mono-sm px-gutter-sm py-0.5 rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container shrink-0"
             >
               Installed
             </span>
@@ -125,7 +125,7 @@
               </div>
               <button
                 type="button"
-                class="rounded-full bg-secondary-container text-on-secondary-container px-gutter-sm py-0.5 font-mono text-mono-sm hover:bg-surface-variant transition-colors duration-state-change shrink-0"
+                class="rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container px-gutter-sm py-0.5 font-mono text-mono-sm hover:bg-surface-variant hover:border-surface-variant transition-colors duration-state-change shrink-0"
                 @click="cycleLanguage"
               >
                 {{ formatLanguageCode(settings.chapterLanguage) }}
@@ -288,7 +288,7 @@
                 class="rounded-lg py-gutter-sm px-gutter-xs font-label text-label-sm text-center transition-colors duration-state-change ease-state-change"
                 :class="
                   settings.readerMode === opt.value
-                    ? 'bg-primary text-on-primary'
+                    ? 'bg-primary border border-primary text-on-primary'
                     : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container'
                 "
                 @click="updateSetting('readerMode', opt.value, 'Reader defaults · Updated')"
@@ -311,7 +311,7 @@
                 class="rounded-lg py-gutter-sm px-gutter-xs font-label text-label-sm text-center transition-colors duration-state-change ease-state-change"
                 :class="
                   settings.pageFit === opt.value
-                    ? 'bg-secondary-container text-on-secondary-container'
+                    ? 'bg-secondary-container border border-secondary-container text-on-secondary-container'
                     : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container'
                 "
                 @click="updateSetting('pageFit', opt.value, 'Reader defaults · Updated')"
@@ -370,7 +370,94 @@
 
       <!-- 4. Storage, Privacy & Data -->
       <section aria-labelledby="data-heading" class="flex flex-col gap-gutter-sm">
-        <h2 id="data-heading" class="font-title text-title-md text-on-surface">Storage &amp; Privacy</h2>
+        <div class="flex items-baseline justify-between gap-gutter-sm">
+          <h2 id="data-heading" class="font-title text-title-md text-on-surface">Storage &amp; Privacy</h2>
+          <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums inline-flex items-center gap-gutter-xs">
+            <KomaSpinner v-if="loadingStats" size="sm" class="text-primary" />
+            <span>{{ formatBytes(totalDeviceCacheBytes) }} cached</span>
+          </span>
+        </div>
+
+        <!-- Device Cache Card -->
+        <div class="rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+          <div class="flex items-start justify-between gap-gutter-md">
+            <div class="flex items-start gap-gutter-sm min-w-0">
+              <KomaIcon name="cached" size-class="text-title-md text-primary shrink-0 mt-0.5" />
+              <div class="flex flex-col min-w-0">
+                <span class="font-label text-label-lg text-on-surface">Device Cache</span>
+                <span class="font-body text-body-sm text-on-surface-variant">
+                  {{ cacheStatusMessage || 'Stored locally in browser cache · Expired entries auto-purge' }}
+                </span>
+              </div>
+            </div>
+            <div class="flex items-center gap-gutter-xs shrink-0">
+              <KomaSpinner v-if="loadingStats" size="sm" class="text-primary" />
+              <span
+                v-else
+                class="font-mono text-mono-sm text-on-surface tabular-nums"
+              >
+                {{ formatBytes(totalDeviceCacheBytes) }}
+              </span>
+            </div>
+          </div>
+
+          <div class="flex flex-col divide-y divide-outline-variant border-t border-outline-variant">
+            <div
+              v-for="stat in deviceCacheStats"
+              :key="stat.type"
+              class="py-gutter-sm flex items-center justify-between gap-gutter-md"
+            >
+              <div class="flex flex-col min-w-0">
+                <span class="font-label text-label-lg text-on-surface">{{ stat.label }}</span>
+                <span class="font-body text-body-sm text-on-surface-variant tabular-nums">
+                  {{ stat.ttlLabel }} · {{ stat.entries }} {{ stat.entries === 1 ? 'item' : 'items' }}
+                </span>
+              </div>
+              <div class="flex items-center gap-gutter-sm shrink-0">
+                <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums min-w-[54px] text-right">
+                  {{ formatBytes(stat.bytes) }}
+                </span>
+                <button
+                  type="button"
+                  :disabled="clearingTarget !== null || loadingStats || (stat.entries === 0 && stat.bytes === 0)"
+                  class="rounded-full px-gutter-md py-1 font-label text-label-sm border inline-flex items-center justify-center gap-gutter-xs transition-all duration-state-change ease-state-change active:scale-95 shrink-0"
+                  :class="
+                    clearingTarget !== null || loadingStats || (stat.entries === 0 && stat.bytes === 0)
+                      ? 'bg-surface-container-low/60 border-outline-variant/60 text-on-surface-variant/50 cursor-not-allowed'
+                      : 'bg-surface-container-low border-outline-variant text-on-surface hover:bg-surface-container'
+                  "
+                  @click="handleClearCache(stat.type)"
+                >
+                  <KomaSpinner v-if="clearingTarget === stat.type" size="sm" />
+                  <span>{{ clearingTarget === stat.type ? 'Clearing' : 'Clear' }}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-gutter-sm border-t border-outline-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div class="flex flex-col min-w-0">
+              <span class="font-label text-label-sm text-on-surface">Total device cache</span>
+              <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                {{ formatBytes(totalDeviceCacheBytes) }} · {{ totalDeviceCacheEntries }} {{ totalDeviceCacheEntries === 1 ? 'item' : 'items' }}
+              </span>
+            </div>
+            <button
+              type="button"
+              :disabled="clearingTarget !== null || loadingStats || (totalDeviceCacheEntries === 0 && totalDeviceCacheBytes === 0)"
+              class="rounded-full px-gutter-md py-1.5 font-label text-label-sm border inline-flex items-center justify-center gap-gutter-xs transition-all duration-state-change ease-state-change active:scale-95 shrink-0"
+              :class="
+                clearingTarget !== null || loadingStats || (totalDeviceCacheEntries === 0 && totalDeviceCacheBytes === 0)
+                  ? 'bg-surface-container-low/60 border-outline-variant/60 text-on-surface-variant/50 cursor-not-allowed'
+                  : 'bg-secondary-container border-secondary-container text-on-secondary-container hover:bg-surface-variant hover:border-surface-variant'
+              "
+              @click="handleClearCache('all')"
+            >
+              <KomaSpinner v-if="clearingTarget === 'all'" size="sm" />
+              <span>{{ clearingTarget === 'all' ? 'Clearing…' : 'Clear all cache' }}</span>
+            </button>
+          </div>
+        </div>
 
         <div class="rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col divide-y divide-outline-variant">
           <NuxtLink
@@ -432,6 +519,7 @@
 
 <script setup lang="ts">
 import type { ContentRating } from '~/types/mangadex'
+import type { DeviceCacheType } from '~/composables/useDeviceCache'
 import type { PageFitMode, ReaderMode, SearchSortKey, ThemeMode } from '~/composables/useKomaSettings'
 import { formatBytes, formatLanguageCode, pickLocalized } from '~/utils/format'
 import { FALLBACK_CONTENT_TAGS, FALLBACK_FORMATS, FALLBACK_GENRES } from '~/utils/tags'
@@ -455,7 +543,53 @@ const {
 
 const { continueReadingList, clearReadingHistory } = useKomaLibrary()
 const { totalCachedBytes } = useOfflineDownloads()
+const {
+  stats: deviceCacheStats,
+  totalBytes: totalDeviceCacheBytes,
+  loadingStats,
+  refreshStats,
+  clearCache,
+} = useDeviceCache()
 const { fetchTags } = useMangaDex()
+
+const totalDeviceCacheEntries = computed(() =>
+  deviceCacheStats.value.reduce((sum, bucket) => sum + bucket.entries, 0),
+)
+const clearingTarget = ref<DeviceCacheType | 'all' | null>(null)
+const cacheStatusMessage = ref('')
+let cacheStatusTimer: ReturnType<typeof setTimeout> | null = null
+
+async function handleClearCache(target: DeviceCacheType | 'all') {
+  if (clearingTarget.value !== null) return
+  clearingTarget.value = target
+  if (cacheStatusTimer) {
+    clearTimeout(cacheStatusTimer)
+    cacheStatusTimer = null
+  }
+  try {
+    const label =
+      target === 'all'
+        ? 'all device caches'
+        : deviceCacheStats.value.find((s) => s.type === target)?.label || target
+    await clearCache(target)
+    await refreshStats()
+    cacheStatusMessage.value = target === 'all' ? 'Cleared all device caches' : `Cleared ${label}`
+    lastSavedLabel.value = target === 'all' ? 'Device cache · Cleared' : `${label} · Cleared`
+    cacheStatusTimer = setTimeout(() => {
+      cacheStatusMessage.value = ''
+      cacheStatusTimer = null
+    }, 3500)
+  } finally {
+    clearingTarget.value = null
+  }
+}
+
+onBeforeUnmount(() => {
+  if (cacheStatusTimer) {
+    clearTimeout(cacheStatusTimer)
+    cacheStatusTimer = null
+  }
+})
 
 const isStandalone = computed(() => {
   if (!import.meta.client) return false
@@ -504,6 +638,7 @@ function tagStatePrefix(tag: string): string {
 }
 
 onMounted(async () => {
+  void refreshStats()
   try {
     const rawTags = await fetchTags()
     const genres = rawTags
@@ -560,9 +695,9 @@ function ratingPillClass(rating: ContentRating): string {
   if (!active) {
     return 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container'
   }
-  if (rating === 'safe') return 'bg-primary text-on-primary'
-  if (rating === 'suggestive') return 'bg-tertiary-container text-on-tertiary-container'
-  return 'bg-error-container text-on-error-container'
+  if (rating === 'safe') return 'bg-primary border border-primary text-on-primary'
+  if (rating === 'suggestive') return 'bg-tertiary-container border border-tertiary-container text-on-tertiary-container'
+  return 'bg-error-container border border-error-container text-on-error-container'
 }
 
 function cycleLanguage() {

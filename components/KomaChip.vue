@@ -33,13 +33,13 @@ const props = withDefaults(
 const variantClass = computed(() => {
   switch (props.variant) {
     case 'primary':
-      return 'bg-primary text-on-primary hover:bg-primary-container'
+      return 'bg-primary border border-primary text-on-primary hover:bg-primary-container hover:border-primary-container'
     case 'secondary':
-      return 'bg-secondary-container text-on-secondary-container hover:bg-surface-variant'
+      return 'bg-secondary-container border border-secondary-container text-on-secondary-container hover:bg-surface-variant hover:border-surface-variant'
     case 'tertiary':
-      return 'bg-tertiary-container text-on-tertiary-container'
+      return 'bg-tertiary-container border border-tertiary-container text-on-tertiary-container'
     case 'exclude':
-      return 'bg-error-container text-on-error-container'
+      return 'bg-error-container border border-error-container text-on-error-container'
     default:
       return 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
   }

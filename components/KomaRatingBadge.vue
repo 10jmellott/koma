@@ -20,14 +20,14 @@ const label = computed(() => formatContentRating(props.rating))
 const badgeClass = computed(() => {
   switch (props.rating) {
     case 'safe':
-      return 'bg-secondary-container text-on-secondary-container'
+      return 'bg-secondary-container border border-secondary-container text-on-secondary-container'
     case 'suggestive':
-      return 'bg-tertiary-container text-on-tertiary-container'
+      return 'bg-tertiary-container border border-tertiary-container text-on-tertiary-container'
     case 'erotica':
     case 'pornographic':
-      return 'bg-error-container text-on-error-container'
+      return 'bg-error-container border border-error-container text-on-error-container'
     default:
-      return 'bg-secondary-container text-on-secondary-container'
+      return 'bg-secondary-container border border-secondary-container text-on-secondary-container'
   }
 })
 </script>

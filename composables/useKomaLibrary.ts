@@ -34,6 +34,19 @@ export interface ReadingProgress {
   chapterTitle: string | null
   page: number
   totalPages: number
+  scrollY?: number
+  scrollRatio?: number
+  updatedAt: string
+}
+
+export interface ChapterScrollState {
+  chapterId: string
+  page: number
+  scrollY: number
+  scrollRatio: number
+  anchorPageIndex: number
+  anchorPageOffsetRatio: number
+  totalPages: number
   updatedAt: string
 }
 
@@ -52,6 +65,7 @@ interface PersistedLibraryState {
   entries: Record<string, LibraryEntry>
   progress: Record<string, ReadingProgress>
   readChapters: Record<string, ReadChapterRecord>
+  chapterScroll: Record<string, ChapterScrollState>
 }
 
 const STORAGE_KEY = 'koma_library_v1'
@@ -69,6 +83,7 @@ function loadState(): PersistedLibraryState {
       entries: {},
       progress: {},
       readChapters: {},
+      chapterScroll: {},
     }
   }
   try {
@@ -79,6 +94,7 @@ function loadState(): PersistedLibraryState {
         entries: {},
         progress: {},
         readChapters: {},
+        chapterScroll: {},
       }
     }
     const parsed = JSON.parse(raw) as Partial<PersistedLibraryState>
@@ -87,6 +103,7 @@ function loadState(): PersistedLibraryState {
       entries: parsed.entries || {},
       progress: parsed.progress || {},
       readChapters: parsed.readChapters || {},
+      chapterScroll: parsed.chapterScroll || {},
     }
   } catch {
     return {
@@ -94,6 +111,7 @@ function loadState(): PersistedLibraryState {
       entries: {},
       progress: {},
       readChapters: {},
+      chapterScroll: {},
     }
   }
 }
@@ -276,9 +294,26 @@ export function useKomaLibrary() {
     return state.value.progress[mangaId] || null
   }
 
+  function saveChapterScroll(payload: Omit<ChapterScrollState, 'updatedAt'>) {
+    if (!payload.chapterId) return
+    if (!state.value.chapterScroll) {
+      state.value.chapterScroll = {}
+    }
+    state.value.chapterScroll[payload.chapterId] = {
+      ...payload,
+      updatedAt: new Date().toISOString(),
+    }
+    persist()
+  }
+
+  function getChapterScroll(chapterId: string): ChapterScrollState | null {
+    return state.value.chapterScroll?.[chapterId] || null
+  }
+
   function clearReadingHistory() {
     state.value.progress = {}
     state.value.readChapters = {}
+    state.value.chapterScroll = {}
     persist()
   }
 
@@ -440,6 +475,8 @@ export function useKomaLibrary() {
     markChapterRead,
     isChapterRead,
     getProgress,
+    saveChapterScroll,
+    getChapterScroll,
     getEntriesForShelf,
     clearReadingHistory,
   }
