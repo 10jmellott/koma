@@ -3,21 +3,21 @@
     <KomaTopBar
       title="Reading Insights"
       subtitle="Local-only · Private to this device"
-      variant="contextual"
+      show-back
       back-to="/library"
       back-label="Back to Library"
     >
-      <template #right>
+      <template #actions>
         <span
           aria-label="Private on-device storage"
-          class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface-container-low text-primary border border-outline-variant"
+          class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low text-primary border border-outline-variant"
         >
           <KomaIcon name="lock" size-class="text-title-md" />
         </span>
       </template>
     </KomaTopBar>
 
-    <main class="px-page-margin pt-gutter-lg flex flex-col gap-gutter-xl">
+    <main class="px-page-margin pt-gutter-md flex flex-col gap-gutter-xl">
       <!-- Key Private Metrics -->
       <section aria-label="Reading summary" class="grid grid-cols-2 gap-gutter-md items-stretch panel-enter">
         <div class="h-full rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-md flex flex-col justify-between gap-gutter-sm">

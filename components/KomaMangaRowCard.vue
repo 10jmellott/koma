@@ -13,17 +13,9 @@
       <div class="py-gutter-sm flex flex-col justify-between gap-gutter-xs min-w-0 flex-1">
         <div class="flex flex-col gap-gutter-xs min-w-0">
           <div class="flex items-start justify-between gap-gutter-sm">
-            <div class="flex items-baseline gap-gutter-xs min-w-0">
-              <span
-                v-if="indexLabel"
-                class="font-mono text-mono-sm text-on-surface-variant tabular-nums shrink-0"
-              >
-                {{ indexLabel }}
-              </span>
-              <h3 class="font-title text-title-sm text-on-surface line-clamp-2 group-hover:text-primary transition-colors duration-state-change">
-                {{ title }}
-              </h3>
-            </div>
+            <h3 class="font-title text-title-sm text-on-surface line-clamp-2 group-hover:text-primary transition-colors duration-state-change min-w-0">
+              {{ title }}
+            </h3>
             <slot name="top-right" />
           </div>
 
@@ -64,7 +56,6 @@ withDefaults(
     to: string
     title: string
     coverUrl?: string | null
-    indexLabel?: string
     subtitle?: string
     footerText?: string
     contentRating?: ContentRating
@@ -74,7 +65,6 @@ withDefaults(
   }>(),
   {
     coverUrl: null,
-    indexLabel: '',
     subtitle: '',
     footerText: '',
     contentRating: undefined,

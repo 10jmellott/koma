@@ -22,6 +22,9 @@
           >
             <KomaIcon name="arrow_back" size-class="text-title-md" />
           </NuxtLink>
+          <NuxtLink to="/" aria-label="Koma home" class="shrink-0">
+            <KomaLogo size="sm" />
+          </NuxtLink>
           <div class="flex flex-col min-w-0">
             <h1 class="font-title text-title-sm line-clamp-1" :class="hudTextClass">
               {{ headerTitle }}

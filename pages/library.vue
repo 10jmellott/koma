@@ -1,25 +1,25 @@
 <template>
   <div>
     <KomaTopBar title="Library" :subtitle="headerSubtitle">
-      <template #right>
+      <template #actions>
         <NuxtLink
           to="/downloads"
           aria-label="Offline downloads"
-          class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:bg-surface-container active:scale-95 transition-all duration-state-change ease-state-change"
+          class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:bg-surface-container active:scale-95 transition-all duration-state-change ease-state-change"
         >
           <KomaIcon name="download_for_offline" size-class="text-title-md" />
         </NuxtLink>
         <NuxtLink
           to="/insights"
           aria-label="Private reading insights"
-          class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:bg-surface-container active:scale-95 transition-all duration-state-change ease-state-change"
+          class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:bg-surface-container active:scale-95 transition-all duration-state-change ease-state-change"
         >
           <KomaIcon name="bar_chart" size-class="text-title-md" />
         </NuxtLink>
       </template>
     </KomaTopBar>
 
-    <main class="px-page-margin pt-gutter-lg flex flex-col gap-gutter-lg">
+    <main class="px-page-margin pt-gutter-md flex flex-col gap-gutter-lg">
       <KomaTabs
         v-model="activeTab"
         :tabs="libraryTabs"
@@ -119,7 +119,6 @@
               :to="`/manga/${entry.mangaId}`"
               :title="entry.title"
               :cover-url="entry.coverUrl"
-              :index-label="formatIndex((shelfPage - 1) * shelfPageSize + idx + 1)"
               :subtitle="buildShelfSubtitle(entry)"
               :content-rating="entry.contentRating"
               :tags="entry.genres"
@@ -218,14 +217,9 @@
                     container-class="w-20 min-h-[112px] border-r border-outline-variant"
                   />
                   <div class="py-gutter-sm flex flex-col justify-center gap-gutter-xs min-w-0 flex-1">
-                    <div class="flex items-baseline gap-gutter-xs min-w-0">
-                      <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums shrink-0">
-                        {{ formatIndex(ch.globalIndex) }}
-                      </span>
-                      <span class="font-title text-title-sm text-on-surface line-clamp-2">
-                        {{ ch.mangaTitle || 'Manga Chapter' }}
-                      </span>
-                    </div>
+                    <span class="font-title text-title-sm text-on-surface line-clamp-2">
+                      {{ ch.mangaTitle || 'Manga Chapter' }}
+                    </span>
                     <span class="font-body text-body-sm text-on-surface-variant truncate">
                       {{ formatChapterLabel(ch.volume, ch.chapter) }} · {{ ch.scanlationGroupName }}
                     </span>
@@ -277,7 +271,6 @@ import type { NormalizedChapter } from '~/types/mangadex'
 import type { LibraryEntry, LibraryStatus } from '~/composables/useKomaLibrary'
 import {
   formatChapterLabel,
-  formatIndex,
   formatRelativeTime,
   getDayBucket,
 } from '~/utils/format'
@@ -381,15 +374,14 @@ function statusShortBadge(status: LibraryStatus): string {
 }
 
 const groupedUpdates = computed(() => {
-  const buckets: Record<'Today' | 'Yesterday' | 'Earlier', Array<NormalizedChapter & { globalIndex: number }>> = {
+  const buckets: Record<'Today' | 'Yesterday' | 'Earlier', NormalizedChapter[]> = {
     Today: [],
     Yesterday: [],
     Earlier: [],
   }
-  const baseIdx = (updatesPage.value - 1) * updatesPageSize
-  updates.value.forEach((ch, idx) => {
+  updates.value.forEach((ch) => {
     const b = getDayBucket(ch.publishAt)
-    buckets[b].push({ ...ch, globalIndex: baseIdx + idx + 1 })
+    buckets[b].push(ch)
   })
   return (['Today', 'Yesterday', 'Earlier'] as const)
     .filter((b) => buckets[b].length > 0)

@@ -1,36 +1,31 @@
 <template>
   <div>
-    <!-- Contextual Header -->
-    <header class="px-page-margin pt-gutter-xl pb-gutter-md flex items-center justify-between gap-gutter-sm border-b border-outline-variant bg-surface/95 backdrop-blur-sm sticky top-0 z-20">
-      <button
-        type="button"
-        aria-label="Go back"
-        class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:bg-surface-container active:scale-95 transition-all duration-state-change shrink-0"
-        @click="goBack"
-      >
-        <KomaIcon name="arrow_back" size-class="text-title-md" />
-      </button>
+    <KomaTopBar
+      title="Series Details"
+      heading-tag="h2"
+      show-back
+      back-to="/"
+      back-label="Go back"
+    >
+      <template #actions>
+        <button
+          v-if="manga"
+          type="button"
+          class="inline-flex items-center gap-gutter-xs rounded-full px-gutter-md py-gutter-xs font-label text-label-sm active:scale-95 transition-all duration-state-change shrink-0"
+          :class="
+            libraryEntry
+              ? 'bg-secondary-container text-on-secondary-container hover:bg-surface-variant'
+              : 'bg-primary text-on-primary hover:bg-primary-container'
+          "
+          @click="handleStatusCycle"
+        >
+          <KomaIcon :name="libraryEntry ? 'bookmark_added' : 'bookmark_add'" size-class="text-body-sm" />
+          <span>{{ libraryEntry ? LIBRARY_STATUS_LABELS[libraryEntry.status] : 'Save' }}</span>
+        </button>
+      </template>
+    </KomaTopBar>
 
-      <span class="font-label text-label-lg text-on-surface truncate">Series Details</span>
-
-      <button
-        v-if="manga"
-        type="button"
-        class="inline-flex items-center gap-gutter-xs rounded-full px-gutter-md py-gutter-xs font-label text-label-sm active:scale-95 transition-all duration-state-change shrink-0"
-        :class="
-          libraryEntry
-            ? 'bg-secondary-container text-on-secondary-container hover:bg-surface-variant'
-            : 'bg-primary text-on-primary hover:bg-primary-container'
-        "
-        @click="handleStatusCycle"
-      >
-        <KomaIcon :name="libraryEntry ? 'bookmark_added' : 'bookmark_add'" size-class="text-body-sm" />
-        <span>{{ libraryEntry ? LIBRARY_STATUS_LABELS[libraryEntry.status] : 'Save' }}</span>
-      </button>
-      <div v-else class="w-10" />
-    </header>
-
-    <main class="px-page-margin pt-gutter-lg flex flex-col gap-gutter-xl">
+    <main class="px-page-margin pt-gutter-md flex flex-col gap-gutter-xl">
       <!-- Loading Skeleton -->
       <template v-if="loadingManga">
         <div class="rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden grid grid-cols-[120px_1fr] animate-pulse">
@@ -587,14 +582,6 @@ const statusAndLangs = computed(() => {
 useHead(() => ({
   title: manga.value ? `${manga.value.title} — Koma` : 'Series Details — Koma',
 }))
-
-function goBack() {
-  if (import.meta.client && window.history.length > 1) {
-    router.back()
-  } else {
-    router.push('/')
-  }
-}
 
 function handleStatusCycle() {
   if (!manga.value) return

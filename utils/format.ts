@@ -44,10 +44,6 @@ export function formatRating(rating: number | null | undefined): string {
   return rating.toFixed(1)
 }
 
-export function formatIndex(num: number): string {
-  return String(num).padStart(2, '0')
-}
-
 export function formatContentRating(rating: ContentRating): string {
   switch (rating) {
     case 'safe':

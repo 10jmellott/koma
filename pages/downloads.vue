@@ -3,12 +3,12 @@
     <KomaTopBar
       title="Offline Downloads"
       :subtitle="`${formatBytes(totalCachedBytes)} / 2.0 GB cached`"
-      variant="contextual"
+      show-back
       back-to="/library"
       back-label="Back to Library"
       mono-subtitle
     >
-      <template #right>
+      <template #actions>
         <button
           type="button"
           class="rounded-full bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-xs font-label text-label-sm text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-state-change"
@@ -19,7 +19,7 @@
       </template>
     </KomaTopBar>
 
-    <main class="px-page-margin pt-gutter-lg flex flex-col gap-gutter-xl">
+    <main class="px-page-margin pt-gutter-md flex flex-col gap-gutter-xl">
       <!-- Storage & Auto-Cache Rules -->
       <section
         aria-labelledby="cache-heading"

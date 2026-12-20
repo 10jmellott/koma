@@ -3,12 +3,12 @@
     <KomaTopBar
       title="Settings"
       :subtitle="lastSavedLabel"
-      variant="contextual"
+      show-back
       back-to="/"
       back-label="Back to Home"
       mono-subtitle
     >
-      <template #right>
+      <template #actions>
         <button
           type="button"
           class="rounded-full bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-xs font-label text-label-sm text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-state-change ease-state-change"
@@ -19,7 +19,7 @@
       </template>
     </KomaTopBar>
 
-    <main class="px-page-margin pt-gutter-lg flex flex-col gap-gutter-xl">
+    <main class="px-page-margin pt-gutter-md flex flex-col gap-gutter-xl">
       <!-- 0. Appearance & Install -->
       <section aria-labelledby="appearance-heading" class="flex flex-col gap-gutter-sm panel-enter">
         <div class="flex items-baseline justify-between gap-gutter-sm">
