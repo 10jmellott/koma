@@ -3,11 +3,11 @@
     :is="interactive ? 'button' : 'span'"
     :type="interactive ? 'button' : undefined"
     :aria-pressed="interactive && active !== undefined ? active : undefined"
-    class="inline-flex items-center gap-gutter-xs rounded-full font-label text-label-sm transition-all duration-state-change ease-state-change whitespace-nowrap"
+    class="inline-flex items-center gap-gutter-xs rounded-full font-label text-label-sm transition-all duration-state-change ease-spring whitespace-nowrap"
     :class="[
       size === 'compact' ? 'px-gutter-sm py-0.5' : 'px-gutter-md py-gutter-xs',
       variantClass,
-      interactive ? 'cursor-pointer active:scale-95' : '',
+      interactive ? 'cursor-pointer hover:-translate-y-[0.5px] active:scale-[0.94]' : '',
     ]"
   >
     <slot />

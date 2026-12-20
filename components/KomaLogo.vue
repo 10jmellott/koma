@@ -4,7 +4,7 @@
     viewBox="0 0 64 64"
     fill="none"
     :class="sizeClass"
-    class="shrink-0 rounded-[7px] ring-1 ring-outline-variant/60"
+    class="shrink-0 rounded-[7px] ring-1 ring-outline-variant/60 transition-transform duration-surface-enter ease-spring group-hover:scale-105"
     aria-hidden="true"
   >
     <rect width="64" height="64" rx="14" fill="#00375E" />

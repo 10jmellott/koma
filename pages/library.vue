@@ -26,167 +26,20 @@
         aria-label="Library views"
       />
 
-      <!-- Recently Read Panel (Default, includes all ratings including Erotica & 18+) -->
-      <div
-        v-if="activeTab === 'recent'"
-        role="tabpanel"
-        aria-labelledby="tab-recent"
-        class="flex flex-col gap-gutter-sm panel-enter"
-      >
-        <KomaEmptyState
-          v-if="!paginatedRecentList.length"
-          icon="history"
-          title="No recently read manga yet"
-          description="Open any chapter from Reading Desk or Search and your reading history will appear here."
+      <Transition name="tab-panel" mode="out-in">
+        <!-- Recently Read Panel (Default, includes all ratings including Erotica & 18+) -->
+        <div
+          v-if="activeTab === 'recent'"
+          key="recent"
+          role="tabpanel"
+          aria-labelledby="tab-recent"
+          class="flex flex-col gap-gutter-sm"
         >
-          <template #action>
-            <NuxtLink
-              to="/search"
-              class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container transition-colors duration-state-change"
-            >
-              Browse catalog
-            </NuxtLink>
-          </template>
-        </KomaEmptyState>
-
-        <template v-else>
-          <div
-            v-for="(item, idx) in paginatedRecentList"
-            :key="item.mangaId"
-            :style="{ '--stagger-index': idx }"
-            class="stagger-item group rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-sm pr-gutter-md hover:bg-surface-container-low transition-colors duration-state-change ease-state-change"
-          >
-            <NuxtLink
-              :to="`/manga/${item.mangaId}`"
-              class="flex items-stretch gap-gutter-md min-w-0 flex-1"
-            >
-              <KomaCoverImage
-                :src="item.coverUrl"
-                :alt="`${item.mangaTitle} cover`"
-                container-class="w-20 min-h-[112px] border-r border-outline-variant"
-              />
-              <div class="py-gutter-sm flex flex-col justify-between gap-gutter-xs min-w-0 flex-1">
-                <div class="flex flex-col gap-gutter-xs min-w-0">
-                  <h3 class="font-title text-title-sm text-on-surface line-clamp-2 group-hover:text-primary transition-colors duration-state-change">
-                    {{ item.mangaTitle }}
-                  </h3>
-                  <span class="font-body text-body-sm text-on-surface-variant truncate">
-                    {{ buildRecentSubtitle(item) }}
-                  </span>
-                </div>
-
-                <div class="flex flex-wrap items-center gap-1">
-                  <KomaRatingBadge :rating="resolveProgressRating(item)" />
-                  <span
-                    v-for="tag in item.genres.slice(0, 2)"
-                    :key="tag"
-                    class="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant"
-                  >
-                    {{ tag }}
-                  </span>
-                </div>
-              </div>
-            </NuxtLink>
-
-            <div class="py-gutter-sm self-center flex flex-col items-end gap-gutter-xs shrink-0">
-              <NuxtLink
-                :to="`/read/${item.chapterId}`"
-                class="inline-flex items-center rounded-full bg-primary border border-primary text-on-primary px-gutter-sm py-1 font-label text-label-sm hover:bg-primary-container hover:border-primary-container active:scale-95 transition-all duration-state-change"
-                @click="setActiveReaderMangaId(item.mangaId)"
-              >
-                Resume
-              </NuxtLink>
-              <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-                {{ formatRelativeTime(item.updatedAt, true) }}
-              </span>
-            </div>
-          </div>
-
-          <KomaPagination
-            :page="recentPage"
-            :page-size="recentPageSize"
-            :total="recentlyReadList.length"
-            aria-label="Recently read pages"
-            @update:page="recentPage = $event"
-          />
-        </template>
-      </div>
-
-      <!-- Shelves Panel -->
-      <div
-        v-else-if="activeTab === 'shelves'"
-        role="tabpanel"
-        aria-labelledby="tab-shelves"
-        class="flex flex-col gap-gutter-lg panel-enter"
-      >
-        <!-- Custom Shelves Pill Row -->
-        <section aria-label="Custom shelves" class="flex flex-col gap-gutter-sm">
-          <div class="flex flex-wrap items-center gap-gutter-sm">
-            <KomaChip
-              interactive
-              :active="selectedShelfId === 'all'"
-              :variant="selectedShelfId === 'all' ? 'primary' : 'default'"
-              @click="selectShelf('all')"
-            >
-              All ({{ allEntries.length }})
-            </KomaChip>
-
-            <KomaChip
-              v-for="shelf in shelves"
-              :key="shelf.id"
-              interactive
-              :active="selectedShelfId === shelf.id"
-              :variant="selectedShelfId === shelf.id ? 'primary' : 'default'"
-              @click="selectShelf(shelf.id)"
-            >
-              {{ shelf.name }} ({{ getEntriesForShelf(shelf.id).length }})
-            </KomaChip>
-
-            <KomaChip
-              interactive
-              variant="secondary"
-              @click="showNewShelfForm = !showNewShelfForm"
-            >
-              <KomaIcon name="add" size-class="text-body-sm" />
-              <span>New Shelf</span>
-            </KomaChip>
-          </div>
-
-          <Transition name="collapse">
-            <form
-              v-if="showNewShelfForm"
-              class="rounded-lg bg-surface-container-low border border-outline-variant p-gutter-sm flex items-center gap-gutter-sm"
-              @submit.prevent="handleCreateShelf"
-            >
-              <input
-                v-model="newShelfName"
-                type="text"
-                maxlength="32"
-                placeholder="Shelf name (e.g. Late Night Reads)"
-                class="flex-1 rounded-sm bg-surface-container-lowest border border-outline-variant px-gutter-md py-gutter-xs font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary"
-              >
-              <button
-                type="submit"
-                :disabled="!newShelfName.trim()"
-                class="rounded-full bg-primary border border-primary text-on-primary px-gutter-md py-gutter-xs font-label text-label-sm disabled:opacity-40"
-              >
-                Create
-              </button>
-            </form>
-          </Transition>
-        </section>
-
-        <!-- Shelf Series List -->
-        <section aria-label="Shelf series" class="flex flex-col gap-gutter-sm">
           <KomaEmptyState
-            v-if="!paginatedShelfEntries.length"
-            icon="collections_bookmark"
-            :title="allEntries.length ? 'This shelf is empty' : 'Your reading shelf is quiet'"
-            :description="
-              allEntries.length
-                ? 'Open any series in your library to assign it to this shelf.'
-                : 'Bookmark series from Reading Desk or Search to organize them into custom shelves.'
-            "
+            v-if="!paginatedRecentList.length"
+            icon="history"
+            title="No recently read manga yet"
+            description="Open any chapter from Reading Desk or Search and your reading history will appear here."
           >
             <template #action>
               <NuxtLink
@@ -199,184 +52,339 @@
           </KomaEmptyState>
 
           <template v-else>
-            <KomaMangaRowCard
-              v-for="(entry, idx) in paginatedShelfEntries"
-              :key="entry.mangaId"
-              :to="`/manga/${entry.mangaId}`"
-              :title="entry.title"
-              :cover-url="entry.coverUrl"
-              :subtitle="buildShelfSubtitle(entry)"
-              :content-rating="entry.contentRating"
-              :tags="entry.genres"
-              :max-tags="2"
+            <div
+              v-for="(item, idx) in paginatedRecentList"
+              :key="item.mangaId"
               :style="{ '--stagger-index': idx }"
-              class="stagger-item"
+              class="stagger-item group koma-card-hover rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-sm pr-gutter-md hover:bg-surface-container-low hover:border-outline/60"
             >
-              <template #right>
-                <span
-                  class="inline-flex items-center font-mono text-mono-sm px-gutter-sm py-0.5 rounded-full tabular-nums"
-                  :class="
-                    entry.status === 'reading'
-                      ? 'bg-primary border border-primary text-on-primary'
-                      : 'bg-surface-container border border-surface-container text-on-surface-variant'
-                  "
-                >
-                  {{ statusShortBadge(entry.status) }}
-                </span>
-              </template>
-            </KomaMangaRowCard>
-
-            <KomaPagination
-              :page="shelfPage"
-              :page-size="shelfPageSize"
-              :total="shelfEntries.length"
-              aria-label="Library pages"
-              @update:page="shelfPage = $event"
-            />
-          </template>
-        </section>
-      </div>
-
-      <!-- Updates Panel (Read Manga Only, Merged per Manga with Unread Chapter Count) -->
-      <div
-        v-else
-        role="tabpanel"
-        aria-labelledby="tab-updates"
-        class="flex flex-col gap-gutter-lg panel-enter"
-      >
-        <div
-          v-if="readMangaIds.length"
-          class="flex items-center justify-between gap-gutter-sm"
-        >
-          <span class="font-body text-body-sm text-on-surface-variant">
-            Tracking {{ readMangaIds.length }} read {{ readMangaIds.length === 1 ? 'series' : 'series' }}
-          </span>
-          <button
-            type="button"
-            :disabled="loadingUpdates"
-            class="inline-flex items-center gap-gutter-xs rounded-full bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-xs font-label text-label-sm text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-state-change disabled:opacity-50"
-            @click="loadUpdates(true)"
-          >
-            <KomaSpinner v-if="loadingUpdates" size="sm" class="text-primary" />
-            <KomaIcon v-else name="refresh" size-class="text-body-sm" />
-            <span>Refresh</span>
-          </button>
-        </div>
-
-        <KomaEmptyState
-          v-if="!readMangaIds.length"
-          icon="notifications_none"
-          title="No updates yet"
-          description="Updates are tracked for manga you've read. Start reading a series to see new unread chapters here."
-        >
-          <template #action>
-            <NuxtLink
-              to="/search"
-              class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container transition-colors duration-state-change"
-            >
-              Browse catalog
-            </NuxtLink>
-          </template>
-        </KomaEmptyState>
-
-        <template v-else-if="loadingUpdates">
-          <div class="flex flex-col gap-gutter-sm">
-            <div class="flex items-center px-gutter-xs py-gutter-xs">
-              <KomaSpinner size="sm" label="Checking for new chapters…" class="text-primary" />
-            </div>
-            <KomaSkeletonRow v-for="n in 4" :key="n" />
-          </div>
-        </template>
-
-        <KomaEmptyState
-          v-else-if="updatesError"
-          icon="cloud_off"
-          title="Could not load updates"
-          :description="updatesError"
-        >
-          <template #action>
-            <button
-              type="button"
-              class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container"
-              @click="loadUpdates(true)"
-            >
-              Retry
-            </button>
-          </template>
-        </KomaEmptyState>
-
-        <KomaEmptyState
-          v-else-if="!mergedUpdates.length"
-          icon="done_all"
-          title="You're all caught up"
-          :description="`No unread new chapters across the ${readMangaIds.length} ${readMangaIds.length === 1 ? 'series' : 'series'} you've read.`"
-        >
-          <template #action>
-            <button
-              type="button"
-              class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container"
-              @click="loadUpdates(true)"
-            >
-              Check again
-            </button>
-          </template>
-        </KomaEmptyState>
-
-        <template v-else>
-          <section
-            v-for="group in groupedUpdates"
-            :key="group.bucket"
-            class="flex flex-col gap-gutter-sm"
-          >
-            <h2 class="font-title text-title-md text-on-surface">{{ group.bucket }}</h2>
-
-            <div class="flex flex-col gap-gutter-sm">
               <NuxtLink
-                v-for="(item, idx) in group.items"
-                :key="item.mangaId"
                 :to="`/manga/${item.mangaId}`"
-                :style="{ '--stagger-index': idx }"
-                class="stagger-item group rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-md pr-gutter-md hover:bg-surface-container-low active:scale-[0.99] transition-all duration-state-change ease-state-change"
+                class="flex items-stretch gap-gutter-md min-w-0 flex-1"
               >
-                <div class="flex items-stretch gap-gutter-md min-w-0 flex-1">
-                  <KomaCoverImage
-                    :src="item.coverUrl"
-                    :alt="`${item.mangaTitle} cover`"
-                    container-class="w-20 min-h-[112px] border-r border-outline-variant"
-                  />
-                  <div class="py-gutter-sm flex flex-col justify-center gap-gutter-xs min-w-0 flex-1">
-                    <span class="font-title text-title-sm text-on-surface line-clamp-2 group-hover:text-primary transition-colors duration-state-change">
+                <KomaCoverImage
+                  :src="item.coverUrl"
+                  :alt="`${item.mangaTitle} cover`"
+                  container-class="w-20 min-h-[112px] border-r border-outline-variant"
+                />
+                <div class="py-gutter-sm flex flex-col justify-between gap-gutter-xs min-w-0 flex-1">
+                  <div class="flex flex-col gap-gutter-xs min-w-0">
+                    <h3 class="font-title text-title-sm text-on-surface line-clamp-2 group-hover:text-primary transition-colors duration-state-change">
                       {{ item.mangaTitle }}
-                    </span>
+                    </h3>
                     <span class="font-body text-body-sm text-on-surface-variant truncate">
-                      {{ item.chapterRangeLabel }} · {{ item.latestGroupName }}
+                      {{ buildRecentSubtitle(item) }}
                     </span>
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      <KomaRatingBadge v-if="item.contentRating" :rating="item.contentRating" />
-                      <span
-                        class="inline-flex items-center font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-primary border border-primary text-on-primary tabular-nums"
-                      >
-                        {{ item.unreadCountLabel }}
-                      </span>
-                    </div>
+                  </div>
+
+                  <div class="flex flex-wrap items-center gap-1">
+                    <KomaRatingBadge :rating="resolveProgressRating(item)" />
+                    <span
+                      v-for="tag in item.genres.slice(0, 2)"
+                      :key="tag"
+                      class="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant"
+                    >
+                      {{ tag }}
+                    </span>
                   </div>
                 </div>
-                <span class="py-gutter-sm self-center font-mono text-mono-sm text-on-surface-variant tabular-nums shrink-0">
-                  {{ formatRelativeTime(item.latestPublishAt, true) }}
-                </span>
               </NuxtLink>
+
+              <div class="py-gutter-sm self-center flex flex-col items-end gap-gutter-xs shrink-0">
+                <NuxtLink
+                  :to="`/read/${item.chapterId}`"
+                  class="inline-flex items-center rounded-full bg-primary border border-primary text-on-primary px-gutter-sm py-1 font-label text-label-sm hover:bg-primary-container hover:border-primary-container active:scale-95 transition-all duration-state-change"
+                  @click="setActiveReaderMangaId(item.mangaId)"
+                >
+                  Resume
+                </NuxtLink>
+                <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                  {{ formatRelativeTime(item.updatedAt, true) }}
+                </span>
+              </div>
             </div>
+
+            <KomaPagination
+              :page="recentPage"
+              :page-size="recentPageSize"
+              :total="recentlyReadList.length"
+              aria-label="Recently read pages"
+              @update:page="recentPage = $event"
+            />
+          </template>
+        </div>
+
+        <!-- Shelves Panel -->
+        <div
+          v-else-if="activeTab === 'shelves'"
+          key="shelves"
+          role="tabpanel"
+          aria-labelledby="tab-shelves"
+          class="flex flex-col gap-gutter-lg"
+        >
+          <!-- Custom Shelves Pill Row -->
+          <section aria-label="Custom shelves" class="flex flex-col gap-gutter-sm">
+            <div class="flex flex-wrap items-center gap-gutter-sm">
+              <KomaChip
+                interactive
+                :active="selectedShelfId === 'all'"
+                :variant="selectedShelfId === 'all' ? 'primary' : 'default'"
+                @click="selectShelf('all')"
+              >
+                All ({{ allEntries.length }})
+              </KomaChip>
+
+              <KomaChip
+                v-for="shelf in shelves"
+                :key="shelf.id"
+                interactive
+                :active="selectedShelfId === shelf.id"
+                :variant="selectedShelfId === shelf.id ? 'primary' : 'default'"
+                @click="selectShelf(shelf.id)"
+              >
+                {{ shelf.name }} ({{ getEntriesForShelf(shelf.id).length }})
+              </KomaChip>
+
+              <KomaChip
+                interactive
+                variant="secondary"
+                @click="showNewShelfForm = !showNewShelfForm"
+              >
+                <KomaIcon
+                  name="add"
+                  size-class="text-body-sm transition-transform duration-surface-enter ease-spring"
+                  :class="showNewShelfForm ? 'rotate-45' : ''"
+                />
+                <span>New Shelf</span>
+              </KomaChip>
+            </div>
+
+            <KomaCollapse :open="showNewShelfForm">
+              <form
+                class="rounded-lg bg-surface-container-low border border-outline-variant p-gutter-sm flex items-center gap-gutter-sm"
+                @submit.prevent="handleCreateShelf"
+              >
+                <input
+                  v-model="newShelfName"
+                  type="text"
+                  maxlength="32"
+                  placeholder="Shelf name (e.g. Late Night Reads)"
+                  class="flex-1 rounded-sm bg-surface-container-lowest border border-outline-variant px-gutter-md py-gutter-xs font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary"
+                >
+                <button
+                  type="submit"
+                  :disabled="!newShelfName.trim()"
+                  class="rounded-full bg-primary border border-primary text-on-primary px-gutter-md py-gutter-xs font-label text-label-sm active:scale-95 transition-transform duration-state-change disabled:opacity-40"
+                >
+                  Create
+                </button>
+              </form>
+            </KomaCollapse>
           </section>
 
-          <KomaPagination
-            :page="updatesPage"
-            :page-size="updatesPageSize"
-            :total="mergedUpdates.length"
-            aria-label="Updates pages"
-            @update:page="onUpdatesPageChange"
-          />
-        </template>
-      </div>
+          <!-- Shelf Series List -->
+          <section aria-label="Shelf series" class="flex flex-col gap-gutter-sm">
+            <KomaEmptyState
+              v-if="!paginatedShelfEntries.length"
+              icon="collections_bookmark"
+              :title="allEntries.length ? 'This shelf is empty' : 'Your reading shelf is quiet'"
+              :description="
+                allEntries.length
+                  ? 'Open any series in your library to assign it to this shelf.'
+                  : 'Bookmark series from Reading Desk or Search to organize them into custom shelves.'
+              "
+            >
+              <template #action>
+                <NuxtLink
+                  to="/search"
+                  class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container transition-colors duration-state-change"
+                >
+                  Browse catalog
+                </NuxtLink>
+              </template>
+            </KomaEmptyState>
+
+            <template v-else>
+              <KomaMangaRowCard
+                v-for="(entry, idx) in paginatedShelfEntries"
+                :key="entry.mangaId"
+                :to="`/manga/${entry.mangaId}`"
+                :title="entry.title"
+                :cover-url="entry.coverUrl"
+                :subtitle="buildShelfSubtitle(entry)"
+                :content-rating="entry.contentRating"
+                :tags="entry.genres"
+                :max-tags="2"
+                :style="{ '--stagger-index': idx }"
+                class="stagger-item"
+              >
+                <template #right>
+                  <span
+                    class="inline-flex items-center font-mono text-mono-sm px-gutter-sm py-0.5 rounded-full tabular-nums"
+                    :class="
+                      entry.status === 'reading'
+                        ? 'bg-primary border border-primary text-on-primary'
+                        : 'bg-surface-container border border-surface-container text-on-surface-variant'
+                    "
+                  >
+                    {{ statusShortBadge(entry.status) }}
+                  </span>
+                </template>
+              </KomaMangaRowCard>
+
+              <KomaPagination
+                :page="shelfPage"
+                :page-size="shelfPageSize"
+                :total="shelfEntries.length"
+                aria-label="Library pages"
+                @update:page="shelfPage = $event"
+              />
+            </template>
+          </section>
+        </div>
+
+        <!-- Updates Panel (Read Manga Only, Merged per Manga with Unread Chapter Count) -->
+        <div
+          v-else
+          key="updates"
+          role="tabpanel"
+          aria-labelledby="tab-updates"
+          class="flex flex-col gap-gutter-lg"
+        >
+          <div
+            v-if="readMangaIds.length"
+            class="flex items-center justify-between gap-gutter-sm"
+          >
+            <span class="font-body text-body-sm text-on-surface-variant">
+              Tracking {{ readMangaIds.length }} read {{ readMangaIds.length === 1 ? 'series' : 'series' }}
+            </span>
+            <button
+              type="button"
+              :disabled="loadingUpdates"
+              class="group inline-flex items-center gap-gutter-xs rounded-full bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-xs font-label text-label-sm text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-state-change disabled:opacity-50"
+              @click="loadUpdates(true)"
+            >
+              <KomaSpinner v-if="loadingUpdates" size="sm" class="text-primary" />
+              <KomaIcon v-else name="refresh" size-class="text-body-sm transition-transform duration-surface-enter group-hover:rotate-180" />
+              <span>Refresh</span>
+            </button>
+          </div>
+
+          <KomaEmptyState
+            v-if="!readMangaIds.length"
+            icon="notifications_none"
+            title="No updates yet"
+            description="Updates are tracked for manga you've read. Start reading a series to see new unread chapters here."
+          >
+            <template #action>
+              <NuxtLink
+                to="/search"
+                class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container transition-colors duration-state-change"
+              >
+                Browse catalog
+              </NuxtLink>
+            </template>
+          </KomaEmptyState>
+
+          <template v-else-if="loadingUpdates">
+            <div class="flex flex-col gap-gutter-sm">
+              <div class="flex items-center px-gutter-xs py-gutter-xs">
+                <KomaSpinner size="sm" label="Checking for new chapters…" class="text-primary" />
+              </div>
+              <KomaSkeletonRow v-for="n in 4" :key="n" />
+            </div>
+          </template>
+
+          <KomaEmptyState
+            v-else-if="updatesError"
+            icon="cloud_off"
+            title="Could not load updates"
+            :description="updatesError"
+          >
+            <template #action>
+              <button
+                type="button"
+                class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container"
+                @click="loadUpdates(true)"
+              >
+                Retry
+              </button>
+            </template>
+          </KomaEmptyState>
+
+          <KomaEmptyState
+            v-else-if="!mergedUpdates.length"
+            icon="done_all"
+            title="You're all caught up"
+            :description="`No unread new chapters across the ${readMangaIds.length} ${readMangaIds.length === 1 ? 'series' : 'series'} you've read.`"
+          >
+            <template #action>
+              <button
+                type="button"
+                class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container"
+                @click="loadUpdates(true)"
+              >
+                Check again
+              </button>
+            </template>
+          </KomaEmptyState>
+
+          <template v-else>
+            <section
+              v-for="group in groupedUpdates"
+              :key="group.bucket"
+              class="flex flex-col gap-gutter-sm"
+            >
+              <h2 class="font-title text-title-md text-on-surface">{{ group.bucket }}</h2>
+
+              <div class="flex flex-col gap-gutter-sm">
+                <NuxtLink
+                  v-for="(item, idx) in group.items"
+                  :key="item.mangaId"
+                  :to="`/manga/${item.mangaId}`"
+                  :style="{ '--stagger-index': idx }"
+                  class="stagger-item group koma-card-hover rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-md pr-gutter-md hover:bg-surface-container-low hover:border-outline/60"
+                >
+                  <div class="flex items-stretch gap-gutter-md min-w-0 flex-1">
+                    <KomaCoverImage
+                      :src="item.coverUrl"
+                      :alt="`${item.mangaTitle} cover`"
+                      container-class="w-20 min-h-[112px] border-r border-outline-variant"
+                    />
+                    <div class="py-gutter-sm flex flex-col justify-center gap-gutter-xs min-w-0 flex-1">
+                      <span class="font-title text-title-sm text-on-surface line-clamp-2 group-hover:text-primary transition-colors duration-state-change">
+                        {{ item.mangaTitle }}
+                      </span>
+                      <span class="font-body text-body-sm text-on-surface-variant truncate">
+                        {{ item.chapterRangeLabel }} · {{ item.latestGroupName }}
+                      </span>
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        <KomaRatingBadge v-if="item.contentRating" :rating="item.contentRating" />
+                        <span
+                          class="badge-pop inline-flex items-center font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-primary border border-primary text-on-primary tabular-nums"
+                        >
+                          {{ item.unreadCountLabel }}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <span class="py-gutter-sm self-center font-mono text-mono-sm text-on-surface-variant tabular-nums shrink-0">
+                    {{ formatRelativeTime(item.latestPublishAt, true) }}
+                  </span>
+                </NuxtLink>
+              </div>
+            </section>
+
+            <KomaPagination
+              :page="updatesPage"
+              :page-size="updatesPageSize"
+              :total="mergedUpdates.length"
+              aria-label="Updates pages"
+              @update:page="onUpdatesPageChange"
+            />
+          </template>
+        </div>
+      </Transition>
     </main>
   </div>
 </template>

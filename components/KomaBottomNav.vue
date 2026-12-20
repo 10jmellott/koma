@@ -8,15 +8,31 @@
         <NuxtLink
           :to="item.to"
           :aria-current="isActive(item.match) ? 'page' : undefined"
-          class="flex flex-col items-center gap-gutter-xs py-gutter-xs rounded-lg transition-colors duration-state-change ease-state-change"
+          class="group flex flex-col items-center gap-gutter-xs py-gutter-xs rounded-lg transition-all duration-state-change ease-state-change active:scale-95"
           :class="
             isActive(item.match)
               ? 'text-primary'
               : 'text-on-surface-variant hover:text-on-surface'
           "
         >
-          <KomaIcon :name="item.icon" :filled="isActive(item.match)" size-class="text-title-md" />
-          <span class="font-label text-label-sm">{{ item.label }}</span>
+          <span
+            class="inline-flex items-center justify-center px-3.5 py-0.5 rounded-full transition-all duration-surface-enter ease-spring"
+            :class="
+              isActive(item.match)
+                ? 'bg-primary/15 dark:bg-primary/20 scale-100'
+                : 'bg-transparent scale-90 group-hover:bg-on-surface/5'
+            "
+          >
+            <KomaIcon
+              :name="item.icon"
+              :filled="isActive(item.match)"
+              size-class="text-title-md transition-transform duration-surface-enter ease-spring"
+              :class="isActive(item.match) ? 'scale-105' : 'group-hover:scale-105'"
+            />
+          </span>
+          <span class="font-label text-label-sm transition-colors duration-state-change">
+            {{ item.label }}
+          </span>
         </NuxtLink>
       </li>
     </ul>

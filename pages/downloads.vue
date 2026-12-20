@@ -40,7 +40,7 @@
 
         <div class="w-full h-2 rounded-full bg-surface-container overflow-hidden">
           <div
-            class="h-full rounded-full bg-primary transition-all duration-surface-enter"
+            class="h-full rounded-full bg-primary bar-grow-x transition-all duration-surface-enter"
             :style="{ width: `${cacheUsagePercent}%` }"
           />
         </div>
@@ -55,7 +55,7 @@
             </div>
             <button
               type="button"
-              class="rounded-full px-gutter-sm py-0.5 font-mono text-mono-sm transition-colors duration-state-change"
+              class="rounded-full px-gutter-sm py-0.5 font-mono text-mono-sm active:scale-95 transition-all duration-state-change"
               :class="
                 settings.autoDeleteReadCache
                   ? 'bg-primary border border-primary text-on-primary'
@@ -76,7 +76,7 @@
             </div>
             <button
               type="button"
-              class="rounded-full px-gutter-sm py-0.5 font-mono text-mono-sm transition-colors duration-state-change"
+              class="rounded-full px-gutter-sm py-0.5 font-mono text-mono-sm active:scale-95 transition-all duration-state-change"
               :class="
                 settings.wifiOnlyDownloads
                   ? 'bg-primary border border-primary text-on-primary'
@@ -101,7 +101,7 @@
 
         <div
           v-if="!queue.length"
-          class="rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md"
+          class="rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md panel-enter"
         >
           <div class="flex items-center gap-gutter-sm">
             <KomaIcon name="check_circle" size-class="text-title-md text-on-surface-variant" />
@@ -111,7 +111,7 @@
           </div>
         </div>
 
-        <div v-else class="flex flex-col gap-gutter-sm">
+        <TransitionGroup v-else name="list" tag="div" class="flex flex-col gap-gutter-sm">
           <div
             v-for="job in queue"
             :key="job.chapterId"
@@ -141,7 +141,7 @@
                   <button
                     type="button"
                     aria-label="Cancel download"
-                    class="inline-flex items-center justify-center w-6 h-6 rounded-full text-on-surface-variant hover:bg-surface-container"
+                    class="inline-flex items-center justify-center w-6 h-6 rounded-full text-on-surface-variant hover:bg-surface-container active:scale-90 transition-all duration-state-change"
                     @click="cancelJob(job.chapterId)"
                   >
                     <KomaIcon name="close" size-class="text-body-sm" />
@@ -156,7 +156,7 @@
               </div>
             </div>
           </div>
-        </div>
+        </TransitionGroup>
       </section>
 
       <!-- Cached Offline Series -->
@@ -184,12 +184,12 @@
           </template>
         </KomaEmptyState>
 
-        <div v-else class="flex flex-col gap-gutter-sm">
+        <TransitionGroup v-else name="list" tag="div" class="flex flex-col gap-gutter-sm">
           <div
             v-for="(group, idx) in cachedSeriesGroups"
             :key="group.mangaId"
             :style="{ '--stagger-index': idx }"
-            class="stagger-item rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-md pr-gutter-md hover:bg-surface-container-low transition-colors duration-state-change"
+            class="stagger-item group koma-card-hover rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-md pr-gutter-md hover:bg-surface-container-low hover:border-outline/60"
           >
             <NuxtLink
               :to="`/read/${group.latestChapterId}`"
@@ -202,7 +202,7 @@
                 container-class="w-20 min-h-[112px] border-r border-outline-variant"
               />
               <div class="py-gutter-sm flex flex-col justify-center gap-gutter-xs min-w-0">
-                <h3 class="font-title text-title-sm text-on-surface line-clamp-2">
+                <h3 class="font-title text-title-sm text-on-surface line-clamp-2 group-hover:text-primary transition-colors duration-state-change">
                   {{ group.mangaTitle }}
                 </h3>
                 <span class="font-body text-body-sm text-on-surface-variant">
@@ -222,14 +222,14 @@
               <button
                 type="button"
                 aria-label="Remove cached series"
-                class="inline-flex items-center justify-center w-8 h-8 rounded-full text-on-surface-variant hover:bg-error-container hover:text-on-error-container transition-colors duration-state-change"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-full text-on-surface-variant hover:bg-error-container hover:text-on-error-container active:scale-90 transition-all duration-state-change"
                 @click="removeSeriesCache(group.mangaId)"
               >
                 <KomaIcon name="delete_outline" size-class="text-title-sm" />
               </button>
             </div>
           </div>
-        </div>
+        </TransitionGroup>
       </section>
     </main>
   </div>
