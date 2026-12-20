@@ -417,9 +417,58 @@ const router = useRouter()
 const { settings } = useKomaSettings()
 const { searchManga, fetchTags, fetchRandomManga } = useMangaDex()
 
-const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
-const tagsExpanded = ref(false)
-const optionsExpanded = ref(true)
+interface SearchPageState {
+  query: string
+  tagsExpanded: boolean
+  optionsExpanded: boolean
+  showThemes: boolean
+  sortBy: 'rating' | 'relevance' | 'latestUploadedChapter' | 'followedCount'
+  selectedRatings: ContentRating[]
+  selectedStatuses: PublicationStatus[]
+  selectedDemographics: Demographic[]
+  translatedOnly: boolean
+  includedTagIds: string[]
+  excludedTagIds: string[]
+  includedTagsMode: 'AND' | 'OR'
+  allTags: Array<{ id: string; name: string; group: string }>
+  results: NormalizedManga[]
+  total: number
+  page: number
+  initialized: boolean
+}
+
+const searchState = useState<SearchPageState>('koma:searchPageState', () => ({
+  query: '',
+  tagsExpanded: false,
+  optionsExpanded: true,
+  showThemes: false,
+  sortBy: settings.value.defaultSort,
+  selectedRatings: [...settings.value.contentRatings],
+  selectedStatuses: [],
+  selectedDemographics: [],
+  translatedOnly: settings.value.hideUntranslated,
+  includedTagIds: [],
+  excludedTagIds: [],
+  includedTagsMode: 'AND',
+  allTags: [],
+  results: [],
+  total: 0,
+  page: 1,
+  initialized: false,
+}))
+
+const query = computed({
+  get: () => searchState.value.query,
+  set: (v: string) => { searchState.value.query = v },
+})
+const tagsExpanded = computed({
+  get: () => searchState.value.tagsExpanded,
+  set: (v: boolean) => { searchState.value.tagsExpanded = v },
+})
+const optionsExpanded = computed({
+  get: () => searchState.value.optionsExpanded,
+  set: (v: boolean) => { searchState.value.optionsExpanded = v },
+})
 const loadingRandom = ref(false)
 
 const sortOptions = [
@@ -449,23 +498,62 @@ const demographicOptions: Array<{ value: Demographic; label: string }> = [
   { value: 'josei', label: 'Josei' },
 ]
 
-const sortBy = ref<'rating' | 'relevance' | 'latestUploadedChapter' | 'followedCount'>(settings.value.defaultSort)
-const selectedRatings = ref<ContentRating[]>([...settings.value.contentRatings])
-const selectedStatuses = ref<PublicationStatus[]>([])
-const selectedDemographics = ref<Demographic[]>([])
-const translatedOnly = ref(settings.value.hideUntranslated)
-const includedTagIds = ref<string[]>([])
-const excludedTagIds = ref<string[]>([])
-const includedTagsMode = ref<'AND' | 'OR'>('AND')
+const sortBy = computed({
+  get: () => searchState.value.sortBy,
+  set: (v: 'rating' | 'relevance' | 'latestUploadedChapter' | 'followedCount') => { searchState.value.sortBy = v },
+})
+const selectedRatings = computed({
+  get: () => searchState.value.selectedRatings,
+  set: (v: ContentRating[]) => { searchState.value.selectedRatings = v },
+})
+const selectedStatuses = computed({
+  get: () => searchState.value.selectedStatuses,
+  set: (v: PublicationStatus[]) => { searchState.value.selectedStatuses = v },
+})
+const selectedDemographics = computed({
+  get: () => searchState.value.selectedDemographics,
+  set: (v: Demographic[]) => { searchState.value.selectedDemographics = v },
+})
+const translatedOnly = computed({
+  get: () => searchState.value.translatedOnly,
+  set: (v: boolean) => { searchState.value.translatedOnly = v },
+})
+const includedTagIds = computed({
+  get: () => searchState.value.includedTagIds,
+  set: (v: string[]) => { searchState.value.includedTagIds = v },
+})
+const excludedTagIds = computed({
+  get: () => searchState.value.excludedTagIds,
+  set: (v: string[]) => { searchState.value.excludedTagIds = v },
+})
+const includedTagsMode = computed({
+  get: () => searchState.value.includedTagsMode,
+  set: (v: 'AND' | 'OR') => { searchState.value.includedTagsMode = v },
+})
 
-const allTags = ref<Array<{ id: string; name: string; group: string }>>([])
-const loadingTags = ref(true)
-const showThemes = ref(false)
-const results = ref<NormalizedManga[]>([])
-const total = ref(0)
-const page = ref(1)
+const allTags = computed({
+  get: () => searchState.value.allTags,
+  set: (v: Array<{ id: string; name: string; group: string }>) => { searchState.value.allTags = v },
+})
+const loadingTags = ref(searchState.value.allTags.length === 0)
+const showThemes = computed({
+  get: () => searchState.value.showThemes,
+  set: (v: boolean) => { searchState.value.showThemes = v },
+})
+const results = computed({
+  get: () => searchState.value.results,
+  set: (v: NormalizedManga[]) => { searchState.value.results = v },
+})
+const total = computed({
+  get: () => searchState.value.total,
+  set: (v: number) => { searchState.value.total = v },
+})
+const page = computed({
+  get: () => searchState.value.page,
+  set: (v: number) => { searchState.value.page = v },
+})
 const pageSize = 10
-const loading = ref(true)
+const loading = ref(!searchState.value.initialized)
 const errorMsg = ref('')
 
 const genreTags = computed(() =>
@@ -587,6 +675,7 @@ async function runSearch(targetPage = 1) {
     })
     results.value = res.items
     total.value = res.total
+    searchState.value.initialized = true
   } catch (err: any) {
     errorMsg.value = err?.message || 'Unable to fetch search results.'
   } finally {
@@ -630,7 +719,12 @@ async function handleSurpriseMe() {
 }
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
+let skipNextQueryWatch = false
 watch(query, () => {
+  if (skipNextQueryWatch) {
+    skipNextQueryWatch = false
+    return
+  }
   if (debounceTimer) clearTimeout(debounceTimer)
   debounceTimer = setTimeout(() => {
     runSearch(1)
@@ -638,37 +732,57 @@ watch(query, () => {
 })
 
 onMounted(async () => {
-  try {
-    const rawTags = await fetchTags()
-    allTags.value = rawTags.map((t) => ({
-      id: t.id,
-      name: pickLocalized(t.attributes.name, 'en'),
-      group: t.attributes.group,
-    }))
-
-    // Pre-apply tag from query string if navigated from a tag chip
-    const tagParam = typeof route.query.tag === 'string' ? route.query.tag : ''
-    if (tagParam) {
-      const found = allTags.value.find((t) => t.name.toLowerCase() === tagParam.toLowerCase())
-      if (found) {
-        includedTagIds.value = [found.id]
-        tagsExpanded.value = true
-      }
+  if (!allTags.value.length) {
+    loadingTags.value = true
+    try {
+      const rawTags = await fetchTags()
+      allTags.value = rawTags.map((t) => ({
+        id: t.id,
+        name: pickLocalized(t.attributes.name, 'en'),
+        group: t.attributes.group,
+      }))
+    } catch {
+      // Tags are optional if API temporarily blips
+    } finally {
+      loadingTags.value = false
     }
-
-    // Apply default excluded tags from settings
-    if (settings.value.excludedTagNames.length) {
-      const excSet = new Set(settings.value.excludedTagNames.map((n) => n.toLowerCase()))
-      excludedTagIds.value = allTags.value
-        .filter((t) => excSet.has(t.name.toLowerCase()) && !includedTagIds.value.includes(t.id))
-        .map((t) => t.id)
-    }
-  } catch {
-    // Tags are optional if API temporarily blips
-  } finally {
+  } else {
     loadingTags.value = false
   }
 
-  await runSearch(1)
+  const queryParam = typeof route.query.q === 'string' ? route.query.q : ''
+  const tagParam = typeof route.query.tag === 'string' ? route.query.tag : ''
+  let needsFreshSearch = !searchState.value.initialized
+
+  if (queryParam && queryParam !== query.value) {
+    skipNextQueryWatch = true
+    query.value = queryParam
+    needsFreshSearch = true
+  }
+
+  if (tagParam) {
+    const found = allTags.value.find((t) => t.name.toLowerCase() === tagParam.toLowerCase())
+    if (found) {
+      includedTagIds.value = [found.id]
+      excludedTagIds.value = excludedTagIds.value.filter((id) => id !== found.id)
+      tagsExpanded.value = true
+      needsFreshSearch = true
+    }
+    // Strip one-shot query param so returning later preserves user edits
+    router.replace({ path: '/search' })
+  }
+
+  if (!searchState.value.initialized && settings.value.excludedTagNames.length) {
+    const excSet = new Set(settings.value.excludedTagNames.map((n) => n.toLowerCase()))
+    excludedTagIds.value = allTags.value
+      .filter((t) => excSet.has(t.name.toLowerCase()) && !includedTagIds.value.includes(t.id))
+      .map((t) => t.id)
+  }
+
+  if (needsFreshSearch) {
+    await runSearch(1)
+  } else {
+    loading.value = false
+  }
 })
 </script>

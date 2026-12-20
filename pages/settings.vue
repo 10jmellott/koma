@@ -269,6 +269,7 @@
             v-if="continueReadingList.length"
             :to="`/read/${continueReadingList[0].chapterId}`"
             class="font-label text-label-sm text-primary hover:underline shrink-0"
+            @click="setActiveReaderMangaId(continueReadingList[0].mangaId)"
           >
             Preview reader
           </NuxtLink>
@@ -542,6 +543,7 @@ const {
 } = useKomaSettings()
 
 const { continueReadingList, clearReadingHistory } = useKomaLibrary()
+const { setActiveReaderMangaId } = useAppNavigation()
 const { totalCachedBytes } = useOfflineDownloads()
 const {
   stats: deviceCacheStats,

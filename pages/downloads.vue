@@ -4,8 +4,8 @@
       title="Offline Downloads"
       :subtitle="`${formatBytes(totalCachedBytes)} / 2.0 GB cached`"
       show-back
-      back-to="/library"
-      back-label="Back to Library"
+      back-to="/"
+      back-label="Back to Home"
       mono-subtitle
     >
       <template #actions>
@@ -194,6 +194,7 @@
             <NuxtLink
               :to="`/read/${group.latestChapterId}`"
               class="flex items-stretch gap-gutter-md min-w-0 flex-1"
+              @click="setActiveReaderMangaId(group.mangaId)"
             >
               <KomaCoverImage
                 :src="group.mangaCoverUrl"
@@ -243,6 +244,7 @@ useHead({
 })
 
 const { settings, updateSetting } = useKomaSettings()
+const { setActiveReaderMangaId } = useAppNavigation()
 const {
   queue,
   isPaused,

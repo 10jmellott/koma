@@ -212,6 +212,7 @@
                 :rel="ch.externalUrl ? 'noopener noreferrer' : undefined"
                 :style="{ '--stagger-index': idx }"
                 class="stagger-item rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-md pr-gutter-md hover:bg-surface-container-low active:scale-[0.99] transition-all duration-state-change ease-state-change"
+                @click="!ch.externalUrl && ch.mangaId ? setActiveReaderMangaId(ch.mangaId) : undefined"
               >
                 <div class="flex items-stretch gap-gutter-md min-w-0 flex-1">
                   <KomaCoverImage
@@ -295,21 +296,81 @@ const {
 } = useKomaLibrary()
 const { isMangaCached } = useOfflineDownloads()
 const { fetchLatestUpdates } = useMangaDex()
+const { setActiveReaderMangaId } = useAppNavigation()
 
-const activeTab = ref<'shelves' | 'updates'>('shelves')
-const selectedShelfId = ref<string>('all')
+interface LibraryPageState {
+  activeTab: 'shelves' | 'updates'
+  selectedShelfId: string
+  shelfPage: number
+  updates: NormalizedChapter[]
+  updatesTotal: number
+  updatesPage: number
+  loadedUpdatesKey: string
+}
+
+const libraryState = useState<LibraryPageState>('koma:libraryPageState', () => ({
+  activeTab: 'shelves',
+  selectedShelfId: 'all',
+  shelfPage: 1,
+  updates: [],
+  updatesTotal: 0,
+  updatesPage: 1,
+  loadedUpdatesKey: '',
+}))
+
+const activeTab = computed({
+  get: () => libraryState.value.activeTab,
+  set: (val: 'shelves' | 'updates') => {
+    libraryState.value.activeTab = val
+  },
+})
+const selectedShelfId = computed({
+  get: () => libraryState.value.selectedShelfId,
+  set: (val: string) => {
+    libraryState.value.selectedShelfId = val
+  },
+})
 const showNewShelfForm = ref(false)
 const newShelfName = ref('')
 
-const shelfPage = ref(1)
+const shelfPage = computed({
+  get: () => libraryState.value.shelfPage,
+  set: (val: number) => {
+    libraryState.value.shelfPage = val
+  },
+})
 const shelfPageSize = 8
 
-const updates = ref<NormalizedChapter[]>([])
-const updatesTotal = ref(0)
-const updatesPage = ref(1)
+const updates = computed({
+  get: () => libraryState.value.updates,
+  set: (val: NormalizedChapter[]) => {
+    libraryState.value.updates = val
+  },
+})
+const updatesTotal = computed({
+  get: () => libraryState.value.updatesTotal,
+  set: (val: number) => {
+    libraryState.value.updatesTotal = val
+  },
+})
+const updatesPage = computed({
+  get: () => libraryState.value.updatesPage,
+  set: (val: number) => {
+    libraryState.value.updatesPage = val
+  },
+})
 const updatesPageSize = 10
 const loadingUpdates = ref(false)
 const updatesError = ref('')
+
+const currentUpdatesKey = computed(() =>
+  [
+    allEntries.value.map((e) => e.mangaId).sort().join(','),
+    settings.value.chapterLanguage,
+    settings.value.contentRatings.join(','),
+    updatesPage.value,
+  ].join('|'),
+)
 
 const unreadUpdatesCount = computed(() => updates.value.filter((u) => !isChapterRead(u.id)).length)
 
@@ -394,6 +455,7 @@ const groupedUpdates = computed(() => {
 async function loadUpdates() {
   loadingUpdates.value = true
   updatesError.value = ''
+  const reqKey = currentUpdatesKey.value
   try {
     const libraryIds = allEntries.value.map((e) => e.mangaId)
     const res = await fetchLatestUpdates({
@@ -405,6 +467,7 @@ async function loadUpdates() {
     })
     updates.value = res.chapters
     updatesTotal.value = res.total
+    libraryState.value.loadedUpdatesKey = reqKey
   } catch (err: any) {
     updatesError.value = err?.message || 'Unable to load latest updates.'
   } finally {
@@ -419,6 +482,8 @@ function onUpdatesPageChange(next: number) {
 }
 
 onMounted(() => {
-  loadUpdates()
+  if (libraryState.value.loadedUpdatesKey !== currentUpdatesKey.value || !libraryState.value.updates.length) {
+    loadUpdates()
+  }
 })
 </script>
