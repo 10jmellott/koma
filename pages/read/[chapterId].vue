@@ -1422,7 +1422,7 @@ function saveReadingProgress() {
     mangaId: mangaId.value,
     mangaTitle: manga.value?.title || chapter.value.mangaTitle || 'Manga',
     coverUrl: manga.value?.coverUrl || null,
-    contentRating: manga.value?.contentRating || 'safe',
+    contentRating: manga.value?.contentRating || chapter.value.mangaContentRating || 'safe',
     genres: (manga.value?.tags || [])
       .filter((t) => t.group === 'genre' || t.group === 'theme')
       .slice(0, 5)
