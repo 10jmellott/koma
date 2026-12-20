@@ -254,13 +254,13 @@ const { fetchDiscoveryFeed, resolveTagIdsByNames } = useMangaDex()
 const { setActiveReaderMangaId } = useAppNavigation()
 
 const discoveryTabs = [
-  { id: 'trending', label: 'Trending 7d' },
-  { id: 'rising', label: 'Rising 60d' },
-  { id: 'gems', label: 'Completed Gems' },
+  { id: 'recent', label: 'Recently Updated' },
+  { id: 'trending', label: 'Trending' },
+  { id: 'rising', label: 'Rising' },
 ]
 
 interface HomePageState {
-  activeTab: 'trending' | 'rising' | 'gems'
+  activeTab: 'recent' | 'trending' | 'rising'
   page: number
   items: NormalizedManga[]
   featuredPicks: NormalizedManga[]
@@ -269,7 +269,7 @@ interface HomePageState {
 }
 
 const homeState = useState<HomePageState>('koma:homePageState', () => ({
-  activeTab: 'trending',
+  activeTab: 'recent',
   page: 1,
   items: [],
   featuredPicks: [],
@@ -279,7 +279,7 @@ const homeState = useState<HomePageState>('koma:homePageState', () => ({
 
 const activeTab = computed({
   get: () => homeState.value.activeTab,
-  set: (val: 'trending' | 'rising' | 'gems') => {
+  set: (val: 'recent' | 'trending' | 'rising') => {
     homeState.value.activeTab = val
   },
 })
@@ -362,7 +362,7 @@ async function loadFeed() {
     items.value = res.items
     total.value = res.total
     homeState.value.loadedKey = requestKey
-    if (activeTab.value === 'trending' && page.value === 1 && res.items.length >= 2 && !featuredPicks.value.length) {
+    if (page.value === 1 && res.items.length >= 2 && !featuredPicks.value.length) {
       featuredPicks.value = res.items.slice(0, 2)
     }
   } catch (err: any) {

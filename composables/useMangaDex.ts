@@ -396,7 +396,7 @@ export function useMangaDex() {
   }
 
   async function fetchDiscoveryFeed(
-    tab: 'trending' | 'rising' | 'gems',
+    tab: 'recent' | 'trending' | 'rising',
     page: number,
     pageSize: number,
     options: {
@@ -407,6 +407,18 @@ export function useMangaDex() {
     },
   ) {
     const offset = (page - 1) * pageSize
+    if (tab === 'recent') {
+      return searchManga({
+        limit: pageSize,
+        offset,
+        contentRatings: options.contentRatings,
+        excludedTagIds: options.excludedTagIds,
+        translatedLanguage: options.translatedLanguage,
+        hasAvailableChapters: options.hideUntranslated,
+        orderBy: 'latestUploadedChapter',
+        orderDir: 'desc',
+      })
+    }
     if (tab === 'trending') {
       return searchManga({
         limit: pageSize,
@@ -420,19 +432,6 @@ export function useMangaDex() {
         orderDir: 'desc',
       })
     }
-    if (tab === 'rising') {
-      return searchManga({
-        limit: pageSize,
-        offset,
-        contentRatings: options.contentRatings,
-        excludedTagIds: options.excludedTagIds,
-        translatedLanguage: options.translatedLanguage,
-        hasAvailableChapters: options.hideUntranslated,
-        updatedAtSince: formatUtcDateParam(60),
-        orderBy: 'rating',
-        orderDir: 'desc',
-      })
-    }
     return searchManga({
       limit: pageSize,
       offset,
@@ -440,7 +439,7 @@ export function useMangaDex() {
       excludedTagIds: options.excludedTagIds,
       translatedLanguage: options.translatedLanguage,
       hasAvailableChapters: options.hideUntranslated,
-      statuses: ['completed'],
+      updatedAtSince: formatUtcDateParam(60),
       orderBy: 'rating',
       orderDir: 'desc',
     })
