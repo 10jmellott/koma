@@ -90,22 +90,97 @@
             <div
               v-if="tagsExpanded"
               id="filters-body"
-              class="px-gutter-md pb-gutter-md pt-gutter-sm border-t border-outline-variant flex flex-col gap-gutter-sm"
+              class="px-gutter-md pb-gutter-md pt-gutter-sm border-t border-outline-variant flex flex-col gap-gutter-md"
             >
-              <span class="font-body text-body-sm text-on-surface-variant">
-                Tap once to include (+), tap again to exclude (−), tap a third time to clear.
-              </span>
-              <div class="flex flex-wrap gap-1.5">
+              <div class="flex items-center justify-between gap-gutter-sm flex-wrap">
+                <span class="font-body text-body-sm text-on-surface-variant">
+                  Tap once to include (+), twice to exclude (−), again to clear.
+                </span>
                 <button
-                  v-for="tag in displayTags"
-                  :key="tag.id"
+                  v-if="settings.preferredTagNames.length"
                   type="button"
-                  class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change active:scale-95"
-                  :class="tagChipClass(tag.id)"
-                  @click="cycleTag(tag.id)"
+                  class="font-label text-label-sm text-primary hover:underline shrink-0"
+                  @click="applyPreferredTags"
                 >
-                  <span>{{ tagChipPrefix(tag.id) }}{{ tag.name }}</span>
+                  Apply preferred ({{ settings.preferredTagNames.length }})
                 </button>
+              </div>
+
+              <!-- All Genres -->
+              <div class="flex flex-col gap-gutter-xs">
+                <div class="flex items-baseline justify-between">
+                  <span class="font-label text-label-sm text-on-surface">Genres</span>
+                  <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                    {{ genreTags.length }}
+                  </span>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button
+                    v-for="tag in genreTags"
+                    :key="tag.id"
+                    type="button"
+                    class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change active:scale-95"
+                    :class="tagChipClass(tag.id)"
+                    @click="cycleTag(tag.id)"
+                  >
+                    <span>{{ tagChipPrefix(tag.id) }}{{ tag.name }}</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- All Formats -->
+              <div class="flex flex-col gap-gutter-xs border-t border-outline-variant pt-gutter-sm">
+                <div class="flex items-baseline justify-between">
+                  <span class="font-label text-label-sm text-on-surface">Formats</span>
+                  <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                    {{ formatTags.length }}
+                  </span>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button
+                    v-for="tag in formatTags"
+                    :key="tag.id"
+                    type="button"
+                    class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change active:scale-95"
+                    :class="tagChipClass(tag.id)"
+                    @click="cycleTag(tag.id)"
+                  >
+                    <span>{{ tagChipPrefix(tag.id) }}{{ tag.name }}</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Themes & Content (Expandable) -->
+              <div
+                v-if="otherTags.length"
+                class="flex flex-col gap-gutter-xs border-t border-outline-variant pt-gutter-sm"
+              >
+                <button
+                  type="button"
+                  class="flex items-center justify-between text-left"
+                  @click="showThemes = !showThemes"
+                >
+                  <span class="font-label text-label-sm text-on-surface-variant hover:text-on-surface">
+                    {{ showThemes ? 'Hide themes & content' : `Show themes & content (${otherTags.length})` }}
+                  </span>
+                  <KomaIcon
+                    name="expand_more"
+                    size-class="text-title-sm text-on-surface-variant transition-transform duration-surface-enter"
+                    :class="showThemes ? 'rotate-180' : ''"
+                  />
+                </button>
+                <div v-if="showThemes" class="pt-gutter-xs flex flex-wrap gap-1.5">
+                  <button
+                    v-for="tag in otherTags"
+                    :key="tag.id"
+                    type="button"
+                    class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change active:scale-95"
+                    :class="tagChipClass(tag.id)"
+                    @click="cycleTag(tag.id)"
+                  >
+                    <span>{{ tagChipPrefix(tag.id) }}{{ tag.name }}</span>
+                  </button>
+                </div>
               </div>
             </div>
           </Transition>
@@ -378,6 +453,7 @@ const excludedTagIds = ref<string[]>([])
 const includedTagsMode = ref<'AND' | 'OR'>('AND')
 
 const allTags = ref<Array<{ id: string; name: string; group: string }>>([])
+const showThemes = ref(false)
 const results = ref<NormalizedManga[]>([])
 const total = ref(0)
 const page = ref(1)
@@ -385,12 +461,33 @@ const pageSize = 10
 const loading = ref(true)
 const errorMsg = ref('')
 
-const displayTags = computed(() =>
+const genreTags = computed(() =>
   allTags.value
-    .filter((t) => t.group === 'genre' || t.group === 'theme')
-    .sort((a, b) => a.name.localeCompare(b.name))
-    .slice(0, 32),
+    .filter((t) => t.group === 'genre')
+    .sort((a, b) => a.name.localeCompare(b.name)),
 )
+
+const formatTags = computed(() =>
+  allTags.value
+    .filter((t) => t.group === 'format')
+    .sort((a, b) => a.name.localeCompare(b.name)),
+)
+
+const otherTags = computed(() =>
+  allTags.value
+    .filter((t) => t.group === 'theme' || t.group === 'content')
+    .sort((a, b) => a.name.localeCompare(b.name)),
+)
+
+function applyPreferredTags() {
+  const prefSet = new Set(settings.value.preferredTagNames.map((n) => n.toLowerCase()))
+  const matchedIds = allTags.value
+    .filter((t) => prefSet.has(t.name.toLowerCase()))
+    .map((t) => t.id)
+  includedTagIds.value = Array.from(new Set([...includedTagIds.value, ...matchedIds]))
+  excludedTagIds.value = excludedTagIds.value.filter((id) => !matchedIds.includes(id))
+  runSearch(1)
+}
 
 const activeTagCount = computed(() => includedTagIds.value.length + excludedTagIds.value.length)
 
