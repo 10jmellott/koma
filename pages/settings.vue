@@ -1,0 +1,508 @@
+<template>
+  <div>
+    <KomaTopBar
+      title="Settings"
+      :subtitle="lastSavedLabel"
+      variant="contextual"
+      back-to="/"
+      back-label="Back to Home"
+      mono-subtitle
+    >
+      <template #right>
+        <button
+          type="button"
+          class="rounded-full bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-xs font-label text-label-sm text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-state-change ease-state-change"
+          @click="resetDefaults"
+        >
+          Reset
+        </button>
+      </template>
+    </KomaTopBar>
+
+    <main class="px-page-margin pt-gutter-lg flex flex-col gap-gutter-xl">
+      <!-- 0. Appearance & Install -->
+      <section aria-labelledby="appearance-heading" class="flex flex-col gap-gutter-sm panel-enter">
+        <div class="flex items-baseline justify-between gap-gutter-sm">
+          <h2 id="appearance-heading" class="font-title text-title-md text-on-surface">Appearance</h2>
+          <span class="font-mono text-mono-sm text-on-surface-variant capitalize">
+            {{ resolvedTheme }} active
+          </span>
+        </div>
+
+        <div class="rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-lg text-on-surface">Color theme</span>
+            <span class="font-body text-body-sm text-on-surface-variant">
+              Switch between crisp paper light and deep charcoal dark
+            </span>
+            <div class="grid grid-cols-3 gap-gutter-xs pt-gutter-xs" role="radiogroup" aria-label="Color theme">
+              <button
+                v-for="opt in themeOptions"
+                :key="opt.value"
+                type="button"
+                role="radio"
+                :aria-checked="settings.theme === opt.value"
+                class="rounded-lg py-gutter-sm px-gutter-xs font-label text-label-sm inline-flex items-center justify-center gap-gutter-xs transition-all duration-state-change ease-state-change active:scale-[0.98]"
+                :class="
+                  settings.theme === opt.value
+                    ? 'bg-primary text-on-primary'
+                    : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container'
+                "
+                @click="updateSetting('theme', opt.value, `Theme · ${opt.label}`)"
+              >
+                <KomaIcon :name="opt.icon" size-class="text-body-md" />
+                <span>{{ opt.label }}</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- PWA Install Prompt -->
+          <div
+            v-if="$pwa?.showInstallPrompt || isStandalone"
+            class="pt-gutter-sm border-t border-outline-variant flex items-center justify-between gap-gutter-md"
+          >
+            <div class="flex flex-col min-w-0">
+              <span class="font-label text-label-lg text-on-surface">Install Koma App</span>
+              <span class="font-body text-body-sm text-on-surface-variant">
+                {{ isStandalone ? 'Running as installed web app' : 'Add to home screen for fullscreen offline reading' }}
+              </span>
+            </div>
+            <button
+              v-if="!isStandalone && $pwa?.showInstallPrompt"
+              type="button"
+              class="rounded-full bg-secondary-container text-on-secondary-container px-gutter-md py-gutter-xs font-label text-label-sm hover:bg-surface-variant shrink-0"
+              @click="$pwa.install()"
+            >
+              Install
+            </button>
+            <span
+              v-else
+              class="font-mono text-mono-sm px-gutter-sm py-0.5 rounded-full bg-secondary-container text-on-secondary-container shrink-0"
+            >
+              Installed
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 1. Default Content Settings -->
+      <section aria-labelledby="content-heading" class="flex flex-col gap-gutter-sm">
+        <div class="flex items-baseline justify-between gap-gutter-sm">
+          <h2 id="content-heading" class="font-title text-title-md text-on-surface">Default Content</h2>
+          <span class="font-mono text-mono-sm text-on-surface-variant">Catalog scope</span>
+        </div>
+
+        <div class="rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+          <!-- Content Rating Filter -->
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-lg text-on-surface">Visible content ratings</span>
+            <span class="font-body text-body-sm text-on-surface-variant">
+              Applied by default across Home, Search, and Updates
+            </span>
+            <div class="pt-gutter-xs flex flex-wrap gap-gutter-xs" role="group" aria-label="Visible content ratings">
+              <button
+                v-for="opt in ratingOptions"
+                :key="opt.value"
+                type="button"
+                :aria-pressed="settings.contentRatings.includes(opt.value)"
+                class="rounded-full px-gutter-md py-1 font-label text-label-sm transition-all duration-state-change ease-state-change active:scale-95"
+                :class="ratingPillClass(opt.value)"
+                @click="toggleContentRating(opt.value)"
+              >
+                {{ opt.label }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Language & Chapter Availability -->
+          <div class="flex flex-col divide-y divide-outline-variant border-t border-outline-variant pt-gutter-sm">
+            <div class="py-gutter-sm flex items-center justify-between gap-gutter-md">
+              <div class="flex flex-col min-w-0">
+                <span class="font-label text-label-lg text-on-surface">Default chapter language</span>
+                <span class="font-body text-body-sm text-on-surface-variant">
+                  Filter release feeds and chapter lists
+                </span>
+              </div>
+              <button
+                type="button"
+                class="rounded-full bg-secondary-container text-on-secondary-container px-gutter-sm py-0.5 font-mono text-mono-sm hover:bg-surface-variant transition-colors duration-state-change shrink-0"
+                @click="cycleLanguage"
+              >
+                {{ formatLanguageCode(settings.chapterLanguage) }}
+              </button>
+            </div>
+
+            <div class="pt-gutter-sm flex items-center justify-between gap-gutter-md">
+              <div class="flex flex-col min-w-0">
+                <span class="font-label text-label-lg text-on-surface">Hide untranslated series</span>
+                <span class="font-body text-body-sm text-on-surface-variant">
+                  Omit titles with zero {{ formatLanguageCode(settings.chapterLanguage) }} chapters
+                </span>
+              </div>
+              <KomaSwitch
+                :model-value="settings.hideUntranslated"
+                label="Hide untranslated series"
+                @update:model-value="updateSetting('hideUntranslated', $event)"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Preferred Tags & Filters -->
+      <section aria-labelledby="tags-heading" class="flex flex-col gap-gutter-sm">
+        <div class="flex items-baseline justify-between gap-gutter-sm">
+          <h2 id="tags-heading" class="font-title text-title-md text-on-surface">
+            Preferred Tags &amp; Filters
+          </h2>
+          <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+            {{ settings.preferredTagNames.length }} included · {{ settings.excludedTagNames.length }} muted
+          </span>
+        </div>
+
+        <div class="rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+          <!-- Included Genres -->
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-lg text-on-surface">Preferred genres</span>
+            <span class="font-body text-body-sm text-on-surface-variant">
+              Highlighted across discovery and search suggestions
+            </span>
+            <div class="pt-gutter-xs flex flex-wrap gap-gutter-xs" role="group" aria-label="Preferred genres">
+              <KomaChip
+                v-for="tag in curatedGenres"
+                :key="tag"
+                interactive
+                :active="settings.preferredTagNames.includes(tag)"
+                :variant="settings.preferredTagNames.includes(tag) ? 'primary' : 'default'"
+                @click="togglePreferredTag(tag)"
+              >
+                {{ tag }}
+              </KomaChip>
+            </div>
+          </div>
+
+          <!-- Excluded Tags -->
+          <div class="flex flex-col gap-gutter-xs border-t border-outline-variant pt-gutter-sm">
+            <span class="font-label text-label-lg text-on-surface">Excluded tags</span>
+            <span class="font-body text-body-sm text-on-surface-variant">
+              Hidden from discovery rails unless explicitly searched
+            </span>
+            <div class="pt-gutter-xs flex flex-wrap gap-gutter-xs" role="group" aria-label="Excluded tags">
+              <KomaChip
+                v-for="tag in curatedExcluded"
+                :key="tag"
+                interactive
+                :active="settings.excludedTagNames.includes(tag)"
+                :variant="settings.excludedTagNames.includes(tag) ? 'exclude' : 'default'"
+                @click="toggleExcludedTag(tag)"
+              >
+                <span>{{ tag }}</span>
+                <KomaIcon
+                  v-if="settings.excludedTagNames.includes(tag)"
+                  name="block"
+                  size-class="text-label-sm"
+                />
+              </KomaChip>
+            </div>
+          </div>
+
+          <!-- Default Sort -->
+          <div class="pt-gutter-sm border-t border-outline-variant flex items-center justify-between gap-gutter-md">
+            <div class="flex flex-col min-w-0">
+              <span class="font-label text-label-lg text-on-surface">Default search sort</span>
+              <span class="font-body text-body-sm text-on-surface-variant">Ordering for new queries</span>
+            </div>
+            <button
+              type="button"
+              class="rounded-full bg-surface-container-low border border-outline-variant px-gutter-md py-1 font-label text-label-sm text-on-surface hover:bg-surface-container transition-colors duration-state-change shrink-0"
+              @click="cycleDefaultSort"
+            >
+              {{ defaultSortLabel }}
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Default Reader Settings -->
+      <section aria-labelledby="reader-heading" class="flex flex-col gap-gutter-sm">
+        <div class="flex items-baseline justify-between gap-gutter-sm">
+          <h2 id="reader-heading" class="font-title text-title-md text-on-surface">Default Reader</h2>
+          <NuxtLink
+            v-if="continueReadingList.length"
+            :to="`/read/${continueReadingList[0].chapterId}`"
+            class="font-label text-label-sm text-primary hover:underline shrink-0"
+          >
+            Preview reader
+          </NuxtLink>
+        </div>
+
+        <div class="rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+          <!-- Reading Mode -->
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-lg text-on-surface">Reading mode</span>
+            <div class="grid grid-cols-3 gap-gutter-xs pt-gutter-xs" role="radiogroup" aria-label="Default reading mode">
+              <button
+                v-for="opt in readerModeOptions"
+                :key="opt.value"
+                type="button"
+                role="radio"
+                :aria-checked="settings.readerMode === opt.value"
+                class="rounded-lg py-gutter-sm px-gutter-xs font-label text-label-sm text-center transition-colors duration-state-change ease-state-change"
+                :class="
+                  settings.readerMode === opt.value
+                    ? 'bg-primary text-on-primary'
+                    : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container'
+                "
+                @click="updateSetting('readerMode', opt.value, 'Reader defaults · Updated')"
+              >
+                {{ opt.label }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Page Fit -->
+          <div class="flex flex-col gap-gutter-xs border-t border-outline-variant pt-gutter-sm">
+            <span class="font-label text-label-lg text-on-surface">Page fit &amp; canvas</span>
+            <div class="grid grid-cols-3 gap-gutter-xs pt-gutter-xs" role="radiogroup" aria-label="Default page fit">
+              <button
+                v-for="opt in pageFitOptions"
+                :key="opt.value"
+                type="button"
+                role="radio"
+                :aria-checked="settings.pageFit === opt.value"
+                class="rounded-lg py-gutter-sm px-gutter-xs font-label text-label-sm text-center transition-colors duration-state-change ease-state-change"
+                :class="
+                  settings.pageFit === opt.value
+                    ? 'bg-secondary-container text-on-secondary-container'
+                    : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container'
+                "
+                @click="updateSetting('pageFit', opt.value, 'Reader defaults · Updated')"
+              >
+                {{ opt.label }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Reader Switches -->
+          <div class="flex flex-col divide-y divide-outline-variant border-t border-outline-variant pt-gutter-sm">
+            <div class="py-gutter-sm flex items-center justify-between gap-gutter-md">
+              <div class="flex flex-col min-w-0">
+                <span class="font-label text-label-lg text-on-surface">Preload next 3 pages</span>
+                <span class="font-body text-body-sm text-on-surface-variant">
+                  Eliminate page-turn wait on slow links
+                </span>
+              </div>
+              <KomaSwitch
+                :model-value="settings.preloadPages"
+                label="Preload next 3 pages"
+                @update:model-value="updateSetting('preloadPages', $event, 'Reader defaults · Updated')"
+              />
+            </div>
+
+            <div class="py-gutter-sm flex items-center justify-between gap-gutter-md">
+              <div class="flex flex-col min-w-0">
+                <span class="font-label text-label-lg text-on-surface">Dark reader canvas</span>
+                <span class="font-body text-body-sm text-on-surface-variant">
+                  Use deep charcoal backdrop in Reader
+                </span>
+              </div>
+              <KomaSwitch
+                :model-value="settings.darkReaderCanvas"
+                label="Dark reader canvas"
+                @update:model-value="updateSetting('darkReaderCanvas', $event, 'Reader defaults · Updated')"
+              />
+            </div>
+
+            <div class="pt-gutter-sm flex items-center justify-between gap-gutter-md">
+              <div class="flex flex-col min-w-0">
+                <span class="font-label text-label-lg text-on-surface">Data saver mode</span>
+                <span class="font-body text-body-sm text-on-surface-variant">
+                  Request compressed MangaDex@Home pages
+                </span>
+              </div>
+              <KomaSwitch
+                :model-value="settings.dataSaver"
+                label="Data saver mode"
+                @update:model-value="updateSetting('dataSaver', $event, 'Reader defaults · Updated')"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Storage, Privacy & Data -->
+      <section aria-labelledby="data-heading" class="flex flex-col gap-gutter-sm">
+        <h2 id="data-heading" class="font-title text-title-md text-on-surface">Storage &amp; Privacy</h2>
+
+        <div class="rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col divide-y divide-outline-variant">
+          <NuxtLink
+            to="/downloads"
+            class="p-gutter-md flex items-center justify-between gap-gutter-md hover:bg-surface-container-low transition-colors duration-state-change ease-state-change"
+          >
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <KomaIcon name="download_for_offline" size-class="text-title-md text-primary shrink-0" />
+              <div class="flex flex-col min-w-0">
+                <span class="font-label text-label-lg text-on-surface">Offline Downloads &amp; Cache</span>
+                <span class="font-body text-body-sm text-on-surface-variant">
+                  {{ formatBytes(totalCachedBytes) }} / 2.0 GB cached · {{ settings.wifiOnlyDownloads ? 'Wi-Fi only' : 'Any network' }}
+                </span>
+              </div>
+            </div>
+            <KomaIcon name="chevron_right" size-class="text-title-md text-on-surface-variant shrink-0" />
+          </NuxtLink>
+
+          <NuxtLink
+            to="/insights"
+            class="p-gutter-md flex items-center justify-between gap-gutter-md hover:bg-surface-container-low transition-colors duration-state-change ease-state-change"
+          >
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <KomaIcon name="bar_chart" size-class="text-title-md text-primary shrink-0" />
+              <div class="flex flex-col min-w-0">
+                <span class="font-label text-label-lg text-on-surface">Private Reading Insights</span>
+                <span class="font-body text-body-sm text-on-surface-variant">
+                  On-device only · No telemetry
+                </span>
+              </div>
+            </div>
+            <KomaIcon name="chevron_right" size-class="text-title-md text-on-surface-variant shrink-0" />
+          </NuxtLink>
+        </div>
+      </section>
+
+      <!-- Isolated Destructive Action -->
+      <section aria-label="Reset local data" class="pt-gutter-xs pb-gutter-md">
+        <button
+          type="button"
+          class="w-full rounded-lg bg-error-container text-on-error-container py-gutter-sm px-gutter-md font-label text-label-lg flex items-center justify-center gap-gutter-sm hover:opacity-90 active:scale-[0.99] transition-all duration-state-change ease-state-change"
+          @click="handleClearHistory"
+        >
+          <KomaIcon name="delete_outline" size-class="text-title-md" />
+          <span>
+            {{
+              clearState === 'confirm'
+                ? 'Tap again to confirm clearing history'
+                : clearState === 'done'
+                  ? 'Reading history cleared'
+                  : 'Clear local reading history'
+            }}
+          </span>
+        </button>
+      </section>
+    </main>
+  </div>
+</template>
+
+<script setup lang="ts">
+import type { ContentRating } from '~/types/mangadex'
+import type { PageFitMode, ReaderMode, SearchSortKey, ThemeMode } from '~/composables/useKomaSettings'
+import { formatBytes, formatLanguageCode } from '~/utils/format'
+
+useHead({
+  title: 'Koma — Settings',
+})
+
+const { $pwa } = useNuxtApp() as { $pwa?: { showInstallPrompt?: boolean; install: () => Promise<void> } }
+
+const {
+  settings,
+  resolvedTheme,
+  lastSavedLabel,
+  updateSetting,
+  toggleContentRating,
+  togglePreferredTag,
+  toggleExcludedTag,
+  resetDefaults,
+} = useKomaSettings()
+
+const { continueReadingList, clearReadingHistory } = useKomaLibrary()
+const { totalCachedBytes } = useOfflineDownloads()
+
+const isStandalone = computed(() => {
+  if (!import.meta.client) return false
+  return (
+    window.matchMedia('(display-mode: standalone)').matches ||
+    (window.navigator as any).standalone === true
+  )
+})
+
+const themeOptions: Array<{ value: ThemeMode; label: string; icon: string }> = [
+  { value: 'light', label: 'Light', icon: 'light_mode' },
+  { value: 'dark', label: 'Dark', icon: 'dark_mode' },
+  { value: 'system', label: 'System', icon: 'contrast' },
+]
+
+const ratingOptions: Array<{ value: ContentRating; label: string }> = [
+  { value: 'safe', label: 'Safe' },
+  { value: 'suggestive', label: 'Suggestive' },
+  { value: 'erotica', label: 'Erotica' },
+  { value: 'pornographic', label: '18+' },
+]
+
+const curatedGenres = ['Mystery', 'Fantasy', 'Historical', 'Sci-Fi', 'Action', 'Slice of Life', 'Adventure', 'Romance']
+const curatedExcluded = ['Gore', 'Harem', 'Isekai', 'Horror']
+const languages = ['en', 'es', 'fr', 'pt-br', 'ja']
+
+const sortCycle: Array<{ value: SearchSortKey; label: string }> = [
+  { value: 'rating', label: 'Bayesian Rating' },
+  { value: 'relevance', label: 'Relevance' },
+  { value: 'latestUploadedChapter', label: 'Latest Update' },
+  { value: 'followedCount', label: 'Most Followed' },
+]
+
+const readerModeOptions: Array<{ value: ReaderMode; label: string }> = [
+  { value: 'paged-rtl', label: 'Paged (RTL)' },
+  { value: 'paged-ltr', label: 'Paged (LTR)' },
+  { value: 'vertical', label: 'Vertical' },
+]
+
+const pageFitOptions: Array<{ value: PageFitMode; label: string }> = [
+  { value: 'width', label: 'Fit Width' },
+  { value: 'height', label: 'Fit Height' },
+  { value: 'original', label: 'Original' },
+]
+
+const defaultSortLabel = computed(
+  () => sortCycle.find((s) => s.value === settings.value.defaultSort)?.label || 'Bayesian Rating',
+)
+
+function ratingPillClass(rating: ContentRating): string {
+  const active = settings.value.contentRatings.includes(rating)
+  if (!active) {
+    return 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container'
+  }
+  if (rating === 'safe') return 'bg-primary text-on-primary'
+  if (rating === 'suggestive') return 'bg-tertiary-container text-on-tertiary-container'
+  return 'bg-error-container text-on-error-container'
+}
+
+function cycleLanguage() {
+  const idx = languages.indexOf(settings.value.chapterLanguage)
+  const next = languages[(idx + 1) % languages.length]
+  updateSetting('chapterLanguage', next, `Language · ${formatLanguageCode(next)}`)
+}
+
+function cycleDefaultSort() {
+  const idx = sortCycle.findIndex((s) => s.value === settings.value.defaultSort)
+  const next = sortCycle[(idx + 1) % sortCycle.length]
+  updateSetting('defaultSort', next.value, `Sort · ${next.label}`)
+}
+
+const clearState = ref<'idle' | 'confirm' | 'done'>('idle')
+function handleClearHistory() {
+  if (clearState.value === 'idle') {
+    clearState.value = 'confirm'
+    setTimeout(() => {
+      if (clearState.value === 'confirm') clearState.value = 'idle'
+    }, 3500)
+    return
+  }
+  if (clearState.value === 'confirm') {
+    clearReadingHistory()
+    clearState.value = 'done'
+    lastSavedLabel.value = 'Local history · Cleared'
+    setTimeout(() => {
+      clearState.value = 'idle'
+    }, 3000)
+  }
+}
+</script>

@@ -1,0 +1,570 @@
+<template>
+  <div>
+    <KomaTopBar title="Search" subtitle="Filters · Sort &amp; rating options">
+      <template #right>
+        <button
+          type="button"
+          :disabled="loadingRandom"
+          class="inline-flex items-center gap-gutter-xs rounded-full bg-secondary-container text-on-secondary-container px-gutter-md py-gutter-xs font-label text-label-sm hover:bg-surface-variant active:scale-95 transition-all duration-state-change ease-state-change disabled:opacity-60"
+          @click="handleSurpriseMe"
+        >
+          <KomaIcon
+            :name="loadingRandom ? 'progress_activity' : 'shuffle'"
+            size-class="text-body-sm"
+            :class="loadingRandom ? 'animate-spin' : ''"
+          />
+          <span>{{ loadingRandom ? 'Picking…' : 'Surprise Me' }}</span>
+        </button>
+      </template>
+    </KomaTopBar>
+
+    <main class="px-page-margin pt-gutter-lg flex flex-col gap-gutter-lg">
+      <!-- Search Input, Collapsible Tag Matrix & Filter Options -->
+      <section aria-label="Advanced filters" class="flex flex-col gap-gutter-md">
+        <!-- Search Input -->
+        <div class="relative flex items-center">
+          <KomaIcon
+            name="search"
+            size-class="text-title-md text-on-surface-variant absolute left-3 pointer-events-none"
+          />
+          <input
+            id="search-input"
+            v-model="query"
+            type="search"
+            aria-label="Search manga titles"
+            placeholder="Search titles or filter by tags..."
+            class="w-full rounded-lg bg-surface-container-lowest border border-outline-variant pl-10 pr-10 py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary transition-colors duration-state-change"
+            @keydown.enter="runSearch(1)"
+          >
+          <button
+            v-if="query"
+            type="button"
+            aria-label="Clear search query"
+            class="absolute right-2.5 inline-flex items-center justify-center w-6 h-6 rounded-full text-on-surface-variant hover:bg-surface-container"
+            @click="query = ''; runSearch(1)"
+          >
+            <KomaIcon name="close" size-class="text-body-md" />
+          </button>
+        </div>
+
+        <!-- Collapsible Tag Matrix (Filters) -->
+        <div class="rounded-lg bg-surface-container-low border border-outline-variant overflow-hidden">
+          <div class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm">
+            <button
+              type="button"
+              :aria-expanded="tagsExpanded"
+              aria-controls="filters-body"
+              class="flex-1 flex items-center gap-gutter-sm text-left min-w-0"
+              @click="tagsExpanded = !tagsExpanded"
+            >
+              <span class="font-label text-label-lg text-on-surface">Filters</span>
+              <span class="font-mono text-mono-sm text-primary tabular-nums truncate">
+                {{ activeTagCount }} active · {{ includedTagsMode }}
+              </span>
+            </button>
+
+            <div class="flex items-center gap-gutter-xs shrink-0">
+              <button
+                type="button"
+                class="rounded-full bg-surface-container-lowest border border-outline-variant px-gutter-sm py-0.5 font-mono text-mono-sm text-on-surface-variant hover:text-on-surface transition-colors duration-state-change"
+                @click="includedTagsMode = includedTagsMode === 'AND' ? 'OR' : 'AND'"
+              >
+                {{ includedTagsMode }}
+              </button>
+              <button
+                type="button"
+                aria-label="Toggle tag list"
+                class="inline-flex items-center justify-center text-on-surface-variant"
+                @click="tagsExpanded = !tagsExpanded"
+              >
+                <KomaIcon
+                  name="expand_more"
+                  size-class="text-title-md transition-transform duration-surface-enter ease-surface-enter"
+                  :class="tagsExpanded ? 'rotate-180' : ''"
+                />
+              </button>
+            </div>
+          </div>
+
+          <Transition name="collapse">
+            <div
+              v-if="tagsExpanded"
+              id="filters-body"
+              class="px-gutter-md pb-gutter-md pt-gutter-sm border-t border-outline-variant flex flex-col gap-gutter-sm"
+            >
+              <span class="font-body text-body-sm text-on-surface-variant">
+                Tap once to include (+), tap again to exclude (−), tap a third time to clear.
+              </span>
+              <div class="flex flex-wrap gap-1.5">
+                <button
+                  v-for="tag in displayTags"
+                  :key="tag.id"
+                  type="button"
+                  class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change active:scale-95"
+                  :class="tagChipClass(tag.id)"
+                  @click="cycleTag(tag.id)"
+                >
+                  <span>{{ tagChipPrefix(tag.id) }}{{ tag.name }}</span>
+                </button>
+              </div>
+            </div>
+          </Transition>
+        </div>
+
+        <!-- Filter Options Panel -->
+        <div
+          aria-labelledby="filter-options-heading"
+          class="rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-md flex flex-col gap-gutter-md"
+        >
+          <div class="flex items-center justify-between border-b border-outline-variant pb-gutter-sm">
+            <button
+              type="button"
+              class="flex items-center gap-gutter-xs"
+              @click="optionsExpanded = !optionsExpanded"
+            >
+              <KomaIcon name="tune" size-class="text-title-sm text-on-surface" />
+              <h2 id="filter-options-heading" class="font-title text-title-sm text-on-surface">
+                Filter Options
+              </h2>
+              <KomaIcon
+                name="expand_more"
+                size-class="text-title-sm text-on-surface-variant transition-transform duration-surface-enter"
+                :class="optionsExpanded ? 'rotate-180' : ''"
+              />
+            </button>
+            <button
+              type="button"
+              class="font-label text-label-sm text-primary hover:underline"
+              @click="resetAllFilters"
+            >
+              Reset all
+            </button>
+          </div>
+
+          <Transition name="collapse">
+            <div v-if="optionsExpanded" class="flex flex-col gap-gutter-md">
+              <!-- Sort By -->
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm text-on-surface-variant">Sort by</span>
+                <div class="flex flex-wrap gap-1.5">
+                  <KomaChip
+                    v-for="opt in sortOptions"
+                    :key="opt.value"
+                    interactive
+                    :active="sortBy === opt.value"
+                    :variant="sortBy === opt.value ? 'primary' : 'default'"
+                    @click="sortBy = opt.value"
+                  >
+                    {{ opt.label }}
+                  </KomaChip>
+                </div>
+              </div>
+
+              <!-- Content Rating & Publication Status -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                <div class="flex flex-col gap-gutter-xs">
+                  <span class="font-label text-label-sm text-on-surface-variant">Content rating</span>
+                  <div class="flex flex-wrap gap-1.5">
+                    <KomaChip
+                      v-for="opt in ratingOptions"
+                      :key="opt.value"
+                      interactive
+                      :active="selectedRatings.includes(opt.value)"
+                      :variant="selectedRatings.includes(opt.value) ? 'secondary' : 'default'"
+                      @click="toggleMulti(selectedRatings, opt.value, true)"
+                    >
+                      {{ opt.label }}
+                    </KomaChip>
+                  </div>
+                </div>
+
+                <div class="flex flex-col gap-gutter-xs">
+                  <span class="font-label text-label-sm text-on-surface-variant">Status</span>
+                  <div class="flex flex-wrap gap-1.5">
+                    <KomaChip
+                      v-for="opt in statusOptions"
+                      :key="opt.value"
+                      interactive
+                      :active="selectedStatuses.includes(opt.value)"
+                      :variant="selectedStatuses.includes(opt.value) ? 'secondary' : 'default'"
+                      @click="toggleMulti(selectedStatuses, opt.value)"
+                    >
+                      {{ opt.label }}
+                    </KomaChip>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Demographic -->
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-sm text-on-surface-variant">Demographic</span>
+                <div class="flex flex-wrap gap-1.5">
+                  <KomaChip
+                    v-for="opt in demographicOptions"
+                    :key="opt.value"
+                    interactive
+                    :active="selectedDemographics.includes(opt.value)"
+                    :variant="selectedDemographics.includes(opt.value) ? 'secondary' : 'default'"
+                    @click="toggleMulti(selectedDemographics, opt.value)"
+                  >
+                    {{ opt.label }}
+                  </KomaChip>
+                </div>
+              </div>
+
+              <!-- Toggles & Apply -->
+              <div class="pt-gutter-sm border-t border-outline-variant flex items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm">
+                  <KomaSwitch v-model="translatedOnly" label="Translated chapters only" />
+                  <span class="font-label text-label-sm text-on-surface-variant">
+                    {{ settings.chapterLanguage.toUpperCase() }} translated only
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  class="rounded-full bg-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container active:scale-95 transition-all duration-state-change shrink-0"
+                  @click="runSearch(1)"
+                >
+                  Apply ({{ activeFilterCount }})
+                </button>
+              </div>
+            </div>
+          </Transition>
+        </div>
+      </section>
+
+      <!-- Filtered Results -->
+      <section aria-labelledby="results-heading" class="flex flex-col gap-gutter-sm">
+        <div class="flex items-baseline justify-between">
+          <h2 id="results-heading" class="font-title text-title-md text-on-surface">Matches</h2>
+          <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+            {{ matchesCountLabel }}
+          </span>
+        </div>
+
+        <div class="flex flex-col gap-gutter-sm">
+          <template v-if="loading">
+            <KomaSkeletonRow v-for="n in 4" :key="n" cover-width-class="w-24 min-h-[120px]" />
+          </template>
+
+          <KomaEmptyState
+            v-else-if="errorMsg"
+            icon="cloud_off"
+            title="Search request failed"
+            :description="errorMsg"
+          >
+            <template #action>
+              <button
+                type="button"
+                class="rounded-full bg-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container"
+                @click="runSearch(page)"
+              >
+                Retry search
+              </button>
+            </template>
+          </KomaEmptyState>
+
+          <KomaEmptyState
+            v-else-if="!results.length"
+            icon="search_off"
+            title="No manga found"
+            description="Try broadening your title search, removing excluded tags, or switching tag mode to OR."
+          >
+            <template #action>
+              <button
+                type="button"
+                class="rounded-full bg-secondary-container text-on-secondary-container px-gutter-lg py-gutter-xs font-label text-label-sm"
+                @click="resetAllFilters"
+              >
+                Reset filters
+              </button>
+            </template>
+          </KomaEmptyState>
+
+          <template v-else>
+            <KomaMangaRowCard
+              v-for="(manga, idx) in results"
+              :key="manga.id"
+              :to="`/manga/${manga.id}`"
+              :title="manga.title"
+              :cover-url="manga.coverUrl"
+              cover-width-class="w-24 min-h-[128px]"
+              :index-label="formatIndex((page - 1) * pageSize + idx + 1)"
+              :content-rating="manga.contentRating"
+              :tags="manga.tags.filter((t) => t.group === 'genre' || t.group === 'theme').map((t) => t.name)"
+              :max-tags="4"
+              :footer-text="buildFooterMeta(manga)"
+              :style="{ '--stagger-index': idx }"
+              class="stagger-item"
+            >
+              <template #top-right>
+                <span class="font-mono text-mono-sm text-tertiary tabular-nums shrink-0">
+                  {{ formatRating(manga.bayesianRating) }}
+                </span>
+              </template>
+            </KomaMangaRowCard>
+
+            <KomaPagination
+              :page="page"
+              :page-size="pageSize"
+              :total="total"
+              label-mode="pages"
+              aria-label="Search result pages"
+              @update:page="onPageChange"
+            />
+          </template>
+        </div>
+      </section>
+    </main>
+  </div>
+</template>
+
+<script setup lang="ts">
+import type { ContentRating, Demographic, NormalizedManga, PublicationStatus } from '~/types/mangadex'
+import {
+  formatIndex,
+  formatLanguageCode,
+  formatRating,
+  formatStatus,
+  pickLocalized,
+} from '~/utils/format'
+
+useHead({
+  title: 'Koma — Search',
+})
+
+const route = useRoute()
+const router = useRouter()
+const { settings } = useKomaSettings()
+const { searchManga, fetchTags, fetchRandomManga } = useMangaDex()
+
+const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
+const tagsExpanded = ref(false)
+const optionsExpanded = ref(true)
+const loadingRandom = ref(false)
+
+const sortOptions = [
+  { value: 'rating' as const, label: 'Top rated' },
+  { value: 'relevance' as const, label: 'Relevance' },
+  { value: 'latestUploadedChapter' as const, label: 'Latest update' },
+  { value: 'followedCount' as const, label: 'Most followed' },
+]
+
+const ratingOptions: Array<{ value: ContentRating; label: string }> = [
+  { value: 'safe', label: 'Safe' },
+  { value: 'suggestive', label: 'Suggestive' },
+  { value: 'erotica', label: 'Erotica' },
+  { value: 'pornographic', label: '18+' },
+]
+
+const statusOptions: Array<{ value: PublicationStatus; label: string }> = [
+  { value: 'ongoing', label: 'Ongoing' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'hiatus', label: 'Hiatus' },
+]
+
+const demographicOptions: Array<{ value: Demographic; label: string }> = [
+  { value: 'seinen', label: 'Seinen' },
+  { value: 'shounen', label: 'Shounen' },
+  { value: 'shoujo', label: 'Shoujo' },
+  { value: 'josei', label: 'Josei' },
+]
+
+const sortBy = ref<'rating' | 'relevance' | 'latestUploadedChapter' | 'followedCount'>(settings.value.defaultSort)
+const selectedRatings = ref<ContentRating[]>([...settings.value.contentRatings])
+const selectedStatuses = ref<PublicationStatus[]>([])
+const selectedDemographics = ref<Demographic[]>([])
+const translatedOnly = ref(settings.value.hideUntranslated)
+const includedTagIds = ref<string[]>([])
+const excludedTagIds = ref<string[]>([])
+const includedTagsMode = ref<'AND' | 'OR'>('AND')
+
+const allTags = ref<Array<{ id: string; name: string; group: string }>>([])
+const results = ref<NormalizedManga[]>([])
+const total = ref(0)
+const page = ref(1)
+const pageSize = 10
+const loading = ref(true)
+const errorMsg = ref('')
+
+const displayTags = computed(() =>
+  allTags.value
+    .filter((t) => t.group === 'genre' || t.group === 'theme')
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .slice(0, 32),
+)
+
+const activeTagCount = computed(() => includedTagIds.value.length + excludedTagIds.value.length)
+
+const activeFilterCount = computed(
+  () =>
+    selectedRatings.value.length +
+    selectedStatuses.value.length +
+    selectedDemographics.value.length +
+    activeTagCount.value,
+)
+
+const matchesCountLabel = computed(() => {
+  if (loading.value) return 'Searching…'
+  if (total.value === 0) return '0 series'
+  const start = (page.value - 1) * pageSize + 1
+  const end = Math.min(total.value, page.value * pageSize)
+  return `${start}–${end} of ${total.value} series`
+})
+
+function toggleMulti<T>(arr: T[], value: T, keepAtLeastOne = false) {
+  const idx = arr.indexOf(value)
+  if (idx >= 0) {
+    if (keepAtLeastOne && arr.length === 1) return
+    arr.splice(idx, 1)
+  } else {
+    arr.push(value)
+  }
+}
+
+function cycleTag(id: string) {
+  const inIdx = includedTagIds.value.indexOf(id)
+  const exIdx = excludedTagIds.value.indexOf(id)
+  if (inIdx === -1 && exIdx === -1) {
+    includedTagIds.value.push(id)
+  } else if (inIdx !== -1) {
+    includedTagIds.value.splice(inIdx, 1)
+    excludedTagIds.value.push(id)
+  } else {
+    excludedTagIds.value.splice(exIdx, 1)
+  }
+}
+
+function tagChipPrefix(id: string): string {
+  if (includedTagIds.value.includes(id)) return '+ '
+  if (excludedTagIds.value.includes(id)) return '− '
+  return ''
+}
+
+function tagChipClass(id: string): string {
+  if (includedTagIds.value.includes(id)) {
+    return 'bg-primary text-on-primary'
+  }
+  if (excludedTagIds.value.includes(id)) {
+    return 'bg-error-container text-on-error-container'
+  }
+  return 'bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container'
+}
+
+function buildFooterMeta(manga: NormalizedManga): string {
+  const parts = [formatStatus(manga.status)]
+  const lang = settings.value.chapterLanguage
+  if (manga.availableLanguages.includes(lang)) {
+    parts.push(formatLanguageCode(lang))
+  } else if (manga.availableLanguages.length) {
+    parts.push(formatLanguageCode(manga.availableLanguages[0]))
+  }
+  if (manga.lastChapter) parts.push(`Ch. ${manga.lastChapter}`)
+  return parts.join(' · ')
+}
+
+async function runSearch(targetPage = 1) {
+  page.value = targetPage
+  loading.value = true
+  errorMsg.value = ''
+  try {
+    const res = await searchManga({
+      title: query.value,
+      limit: pageSize,
+      offset: (targetPage - 1) * pageSize,
+      contentRatings: selectedRatings.value,
+      statuses: selectedStatuses.value,
+      demographics: selectedDemographics.value,
+      includedTagIds: includedTagIds.value,
+      includedTagsMode: includedTagsMode.value,
+      excludedTagIds: excludedTagIds.value,
+      translatedLanguage: settings.value.chapterLanguage,
+      hasAvailableChapters: translatedOnly.value,
+      orderBy: sortBy.value,
+      orderDir: 'desc',
+    })
+    results.value = res.items
+    total.value = res.total
+  } catch (err: any) {
+    errorMsg.value = err?.message || 'Unable to fetch search results.'
+  } finally {
+    loading.value = false
+  }
+}
+
+function resetAllFilters() {
+  query.value = ''
+  sortBy.value = settings.value.defaultSort
+  selectedRatings.value = [...settings.value.contentRatings]
+  selectedStatuses.value = []
+  selectedDemographics.value = []
+  includedTagIds.value = []
+  excludedTagIds.value = []
+  translatedOnly.value = settings.value.hideUntranslated
+  runSearch(1)
+}
+
+function onPageChange(nextPage: number) {
+  runSearch(nextPage)
+  if (import.meta.client) {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+}
+
+async function handleSurpriseMe() {
+  if (loadingRandom.value) return
+  loadingRandom.value = true
+  try {
+    const random = await fetchRandomManga({
+      contentRatings: selectedRatings.value,
+      excludedTagIds: excludedTagIds.value,
+    })
+    await router.push(`/manga/${random.id}`)
+  } catch {
+    errorMsg.value = 'Could not fetch a random series right now.'
+  } finally {
+    loadingRandom.value = false
+  }
+}
+
+let debounceTimer: ReturnType<typeof setTimeout> | null = null
+watch(query, () => {
+  if (debounceTimer) clearTimeout(debounceTimer)
+  debounceTimer = setTimeout(() => {
+    runSearch(1)
+  }, 380)
+})
+
+onMounted(async () => {
+  try {
+    const rawTags = await fetchTags()
+    allTags.value = rawTags.map((t) => ({
+      id: t.id,
+      name: pickLocalized(t.attributes.name, 'en'),
+      group: t.attributes.group,
+    }))
+
+    // Pre-apply tag from query string if navigated from a tag chip
+    const tagParam = typeof route.query.tag === 'string' ? route.query.tag : ''
+    if (tagParam) {
+      const found = allTags.value.find((t) => t.name.toLowerCase() === tagParam.toLowerCase())
+      if (found) {
+        includedTagIds.value = [found.id]
+        tagsExpanded.value = true
+      }
+    }
+
+    // Apply default excluded tags from settings
+    if (settings.value.excludedTagNames.length) {
+      const excSet = new Set(settings.value.excludedTagNames.map((n) => n.toLowerCase()))
+      excludedTagIds.value = allTags.value
+        .filter((t) => excSet.has(t.name.toLowerCase()) && !includedTagIds.value.includes(t.id))
+        .map((t) => t.id)
+    }
+  } catch {
+    // Tags are optional if API temporarily blips
+  }
+
+  await runSearch(1)
+})
+</script>
