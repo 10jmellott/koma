@@ -567,6 +567,71 @@ export function useMangaDex() {
     }
   }
 
+  async function fetchReadMangaFeeds(opts: {
+    mangaIds: string[]
+    translatedLanguage?: string
+    perMangaLimit?: number
+  }): Promise<Record<string, { chapters: NormalizedChapter[]; total: number; manga?: NormalizedManga }>> {
+    const targets = Array.from(new Set(opts.mangaIds.filter(Boolean))).slice(0, 24)
+    if (!targets.length) return {}
+
+    const allRatings: ContentRating[] = ['safe', 'suggestive', 'erotica', 'pornographic']
+    const lang = opts.translatedLanguage || 'en'
+    const limit = opts.perMangaLimit ?? 100
+
+    const [feedResults, mangaRes] = await Promise.all([
+      Promise.allSettled(
+        targets.map((mid) =>
+          fetchMangaFeed(mid, {
+            translatedLanguage: lang,
+            limit,
+            orderDir: 'desc',
+            contentRatings: allRatings,
+            skipDeviceCache: true,
+          }),
+        ),
+      ),
+      (async () => {
+        try {
+          const params = new URLSearchParams()
+          params.set('limit', String(Math.min(targets.length, 100)))
+          targets.forEach((id) => params.append('ids[]', id))
+          params.append('includes[]', 'cover_art')
+          const res = await apiGet<MangaListResponse>('/manga', params, 5 * 60 * 1000)
+          const map = new Map<string, NormalizedManga>()
+          for (const m of res.data) {
+            map.set(m.id, normalizeManga(m))
+          }
+          return map
+        } catch {
+          return new Map<string, NormalizedManga>()
+        }
+      })(),
+    ])
+
+    const output: Record<string, { chapters: NormalizedChapter[]; total: number; manga?: NormalizedManga }> = {}
+    targets.forEach((mid, idx) => {
+      const settled = feedResults[idx]
+      const manga = mangaRes.get(mid)
+      if (settled && settled.status === 'fulfilled') {
+        const chapters = settled.value.chapters.map((ch) => ({
+          ...ch,
+          mangaId: mid,
+          mangaTitle: manga?.title || ch.mangaTitle,
+          mangaCoverUrl: manga?.coverUrl ?? ch.mangaCoverUrl,
+          mangaContentRating: manga?.contentRating || ch.mangaContentRating,
+        }))
+        output[mid] = {
+          chapters,
+          total: settled.value.total,
+          manga,
+        }
+      }
+    })
+
+    return output
+  }
+
   async function hydrateChapterMangaCovers(chapters: NormalizedChapter[]) {
     const mangaIds = Array.from(new Set(chapters.map((c) => c.mangaId).filter((id): id is string => Boolean(id))))
     if (!mangaIds.length) return
@@ -656,6 +721,7 @@ export function useMangaDex() {
     fetchMangaById,
     fetchMangaFeed,
     fetchLatestUpdates,
+    fetchReadMangaFeeds,
     fetchChapterById,
     fetchAtHomeServer,
     fetchSimilarManga,

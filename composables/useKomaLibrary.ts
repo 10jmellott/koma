@@ -324,11 +324,74 @@ export function useKomaLibrary() {
     ),
   )
 
-  const continueReadingList = computed(() =>
-    Object.values(state.value.progress)
-      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
-      .slice(0, 6),
+  // Full list of recently read manga (includes all ratings, for Library view)
+  const recentlyReadList = computed(() =>
+    Object.values(state.value.progress).sort(
+      (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+    ),
   )
+
+  const continueReadingList = computed(() => recentlyReadList.value.slice(0, 6))
+
+  // Deduplicated manga IDs the user has actually read (progress + completed readChapters), ordered most recent first
+  const readMangaIds = computed(() => {
+    const latestTimestampByManga = new Map<string, number>()
+    for (const prog of Object.values(state.value.progress)) {
+      const ts = new Date(prog.updatedAt).getTime() || 0
+      latestTimestampByManga.set(prog.mangaId, Math.max(latestTimestampByManga.get(prog.mangaId) ?? 0, ts))
+    }
+    for (const rec of Object.values(state.value.readChapters)) {
+      if (!rec.mangaId) continue
+      const ts = new Date(rec.readAt).getTime() || 0
+      latestTimestampByManga.set(rec.mangaId, Math.max(latestTimestampByManga.get(rec.mangaId) ?? 0, ts))
+    }
+    return Array.from(latestTimestampByManga.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([id]) => id)
+  })
+
+  function getMangaReadBaseline(mangaId: string): {
+    readChapterIds: Set<string>
+    readChapterNumbers: Set<string>
+    highestNumericChapter: number | null
+    lastReadAt: number
+  } {
+    const readChapterIds = new Set<string>()
+    const readChapterNumbers = new Set<string>()
+    let highestNumericChapter: number | null = null
+    let lastReadAt = 0
+
+    const recordNumber = (raw: string | null | undefined) => {
+      if (raw === null || raw === undefined || raw === '') return
+      readChapterNumbers.add(raw)
+      const parsed = Number.parseFloat(raw)
+      if (!Number.isNaN(parsed)) {
+        highestNumericChapter =
+          highestNumericChapter === null ? parsed : Math.max(highestNumericChapter, parsed)
+      }
+    }
+
+    const prog = state.value.progress[mangaId]
+    if (prog) {
+      readChapterIds.add(prog.chapterId)
+      recordNumber(prog.chapterNumber)
+      lastReadAt = Math.max(lastReadAt, new Date(prog.updatedAt).getTime() || 0)
+    }
+
+    for (const rec of Object.values(state.value.readChapters)) {
+      if (rec.mangaId !== mangaId) continue
+      readChapterIds.add(rec.chapterId)
+      recordNumber(rec.chapterNumber)
+      lastReadAt = Math.max(lastReadAt, new Date(rec.readAt).getTime() || 0)
+    }
+
+    return {
+      readChapterIds,
+      readChapterNumbers,
+      highestNumericChapter,
+      lastReadAt,
+    }
+  }
 
   const shelves = computed(() => state.value.shelves)
 
@@ -461,6 +524,8 @@ export function useKomaLibrary() {
     state,
     shelves,
     allEntries,
+    recentlyReadList,
+    readMangaIds,
     continueReadingList,
     insights,
     getEntry,
@@ -475,6 +540,7 @@ export function useKomaLibrary() {
     markChapterRead,
     isChapterRead,
     getProgress,
+    getMangaReadBaseline,
     saveChapterScroll,
     getChapterScroll,
     getEntriesForShelf,

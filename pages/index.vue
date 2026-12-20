@@ -18,10 +18,10 @@
         <div class="flex items-center justify-between gap-gutter-sm">
           <div class="flex items-center gap-gutter-sm min-w-0">
             <h2 id="rail-heading" class="font-title text-title-md text-on-surface">
-              {{ continueReadingList.length ? 'Pick up where you left off' : 'Featured on the desk' }}
+              {{ homeContinueReading.length ? 'Pick up where you left off' : 'Featured on the desk' }}
             </h2>
             <KomaSpinner
-              v-if="loading && !continueReadingList.length && !featuredPicks.length"
+              v-if="loading && !homeContinueReading.length && !featuredPicks.length"
               size="sm"
               class="text-primary"
             />
@@ -34,10 +34,10 @@
           </NuxtLink>
         </div>
 
-        <!-- Real Continue Reading Progress -->
-        <div v-if="continueReadingList.length" class="grid grid-cols-2 gap-gutter-md items-stretch">
+        <!-- Real Continue Reading Progress (excludes Erotica & 18+) -->
+        <div v-if="homeContinueReading.length" class="grid grid-cols-2 gap-gutter-md items-stretch">
           <NuxtLink
-            v-for="(item, idx) in continueReadingList.slice(0, 2)"
+            v-for="(item, idx) in homeContinueReading.slice(0, 2)"
             :key="item.mangaId"
             :to="`/read/${item.chapterId}`"
             :style="{ '--stagger-index': idx }"
@@ -249,9 +249,18 @@ useHead({
 })
 
 const { settings } = useKomaSettings()
-const { continueReadingList, allEntries } = useKomaLibrary()
+const { recentlyReadList, allEntries, getEntry } = useKomaLibrary()
 const { fetchDiscoveryFeed, resolveTagIdsByNames } = useMangaDex()
 const { setActiveReaderMangaId } = useAppNavigation()
+
+const homeContinueReading = computed(() =>
+  recentlyReadList.value
+    .filter((item) => {
+      const rating = item.contentRating || getEntry(item.mangaId)?.contentRating
+      return rating !== 'erotica' && rating !== 'pornographic'
+    })
+    .slice(0, 6),
+)
 
 const discoveryTabs = [
   { id: 'recent', label: 'Recently Updated' },

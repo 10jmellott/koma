@@ -26,9 +26,95 @@
         aria-label="Library views"
       />
 
+      <!-- Recently Read Panel (Default, includes all ratings including Erotica & 18+) -->
+      <div
+        v-if="activeTab === 'recent'"
+        role="tabpanel"
+        aria-labelledby="tab-recent"
+        class="flex flex-col gap-gutter-sm panel-enter"
+      >
+        <KomaEmptyState
+          v-if="!paginatedRecentList.length"
+          icon="history"
+          title="No recently read manga yet"
+          description="Open any chapter from Reading Desk or Search and your reading history will appear here."
+        >
+          <template #action>
+            <NuxtLink
+              to="/search"
+              class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container transition-colors duration-state-change"
+            >
+              Browse catalog
+            </NuxtLink>
+          </template>
+        </KomaEmptyState>
+
+        <template v-else>
+          <div
+            v-for="(item, idx) in paginatedRecentList"
+            :key="item.mangaId"
+            :style="{ '--stagger-index': idx }"
+            class="stagger-item group rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-sm pr-gutter-md hover:bg-surface-container-low transition-colors duration-state-change ease-state-change"
+          >
+            <NuxtLink
+              :to="`/manga/${item.mangaId}`"
+              class="flex items-stretch gap-gutter-md min-w-0 flex-1"
+            >
+              <KomaCoverImage
+                :src="item.coverUrl"
+                :alt="`${item.mangaTitle} cover`"
+                container-class="w-20 min-h-[112px] border-r border-outline-variant"
+              />
+              <div class="py-gutter-sm flex flex-col justify-between gap-gutter-xs min-w-0 flex-1">
+                <div class="flex flex-col gap-gutter-xs min-w-0">
+                  <h3 class="font-title text-title-sm text-on-surface line-clamp-2 group-hover:text-primary transition-colors duration-state-change">
+                    {{ item.mangaTitle }}
+                  </h3>
+                  <span class="font-body text-body-sm text-on-surface-variant truncate">
+                    {{ buildRecentSubtitle(item) }}
+                  </span>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-1">
+                  <KomaRatingBadge :rating="resolveProgressRating(item)" />
+                  <span
+                    v-for="tag in item.genres.slice(0, 2)"
+                    :key="tag"
+                    class="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant"
+                  >
+                    {{ tag }}
+                  </span>
+                </div>
+              </div>
+            </NuxtLink>
+
+            <div class="py-gutter-sm self-center flex flex-col items-end gap-gutter-xs shrink-0">
+              <NuxtLink
+                :to="`/read/${item.chapterId}`"
+                class="inline-flex items-center rounded-full bg-primary border border-primary text-on-primary px-gutter-sm py-1 font-label text-label-sm hover:bg-primary-container hover:border-primary-container active:scale-95 transition-all duration-state-change"
+                @click="setActiveReaderMangaId(item.mangaId)"
+              >
+                Resume
+              </NuxtLink>
+              <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                {{ formatRelativeTime(item.updatedAt, true) }}
+              </span>
+            </div>
+          </div>
+
+          <KomaPagination
+            :page="recentPage"
+            :page-size="recentPageSize"
+            :total="recentlyReadList.length"
+            aria-label="Recently read pages"
+            @update:page="recentPage = $event"
+          />
+        </template>
+      </div>
+
       <!-- Shelves Panel -->
       <div
-        v-if="activeTab === 'shelves'"
+        v-else-if="activeTab === 'shelves'"
         role="tabpanel"
         aria-labelledby="tab-shelves"
         class="flex flex-col gap-gutter-lg panel-enter"
@@ -99,7 +185,7 @@
             :description="
               allEntries.length
                 ? 'Open any series in your library to assign it to this shelf.'
-                : 'Bookmark series from Reading Desk or Search to organize shelves and track chapter updates.'
+                : 'Bookmark series from Reading Desk or Search to organize them into custom shelves.'
             "
           >
             <template #action>
@@ -151,26 +237,52 @@
         </section>
       </div>
 
-      <!-- Updates Panel -->
+      <!-- Updates Panel (Read Manga Only, Merged per Manga with Unread Chapter Count) -->
       <div
         v-else
         role="tabpanel"
         aria-labelledby="tab-updates"
-        class="flex flex-col gap-gutter-xl panel-enter"
+        class="flex flex-col gap-gutter-lg panel-enter"
       >
         <div
-          v-if="!allEntries.length && !loadingUpdates"
-          class="rounded-lg bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-sm flex items-center justify-between gap-gutter-sm"
+          v-if="readMangaIds.length"
+          class="flex items-center justify-between gap-gutter-sm"
         >
           <span class="font-body text-body-sm text-on-surface-variant">
-            Showing latest {{ settings.chapterLanguage.toUpperCase() }} releases. Bookmark series to personalize this feed.
+            Tracking {{ readMangaIds.length }} read {{ readMangaIds.length === 1 ? 'series' : 'series' }}
           </span>
+          <button
+            type="button"
+            :disabled="loadingUpdates"
+            class="inline-flex items-center gap-gutter-xs rounded-full bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-xs font-label text-label-sm text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-state-change disabled:opacity-50"
+            @click="loadUpdates(true)"
+          >
+            <KomaSpinner v-if="loadingUpdates" size="sm" class="text-primary" />
+            <KomaIcon v-else name="refresh" size-class="text-body-sm" />
+            <span>Refresh</span>
+          </button>
         </div>
 
-        <template v-if="loadingUpdates">
+        <KomaEmptyState
+          v-if="!readMangaIds.length"
+          icon="notifications_none"
+          title="No updates yet"
+          description="Updates are tracked for manga you've read. Start reading a series to see new unread chapters here."
+        >
+          <template #action>
+            <NuxtLink
+              to="/search"
+              class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container transition-colors duration-state-change"
+            >
+              Browse catalog
+            </NuxtLink>
+          </template>
+        </KomaEmptyState>
+
+        <template v-else-if="loadingUpdates">
           <div class="flex flex-col gap-gutter-sm">
             <div class="flex items-center px-gutter-xs py-gutter-xs">
-              <KomaSpinner size="sm" label="Fetching latest updates…" class="text-primary" />
+              <KomaSpinner size="sm" label="Checking for new chapters…" class="text-primary" />
             </div>
             <KomaSkeletonRow v-for="n in 4" :key="n" />
           </div>
@@ -186,9 +298,26 @@
             <button
               type="button"
               class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container"
-              @click="loadUpdates"
+              @click="loadUpdates(true)"
             >
               Retry
+            </button>
+          </template>
+        </KomaEmptyState>
+
+        <KomaEmptyState
+          v-else-if="!mergedUpdates.length"
+          icon="done_all"
+          title="You're all caught up"
+          :description="`No unread new chapters across the ${readMangaIds.length} ${readMangaIds.length === 1 ? 'series' : 'series'} you've read.`"
+        >
+          <template #action>
+            <button
+              type="button"
+              class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container"
+              @click="loadUpdates(true)"
+            >
+              Check again
             </button>
           </template>
         </KomaEmptyState>
@@ -202,65 +331,47 @@
             <h2 class="font-title text-title-md text-on-surface">{{ group.bucket }}</h2>
 
             <div class="flex flex-col gap-gutter-sm">
-              <component
-                :is="ch.externalUrl ? 'a' : NuxtLinkComponent"
-                v-for="(ch, idx) in group.items"
-                :key="ch.id"
-                :to="ch.externalUrl ? undefined : `/read/${ch.id}`"
-                :href="ch.externalUrl || undefined"
-                :target="ch.externalUrl ? '_blank' : undefined"
-                :rel="ch.externalUrl ? 'noopener noreferrer' : undefined"
+              <NuxtLink
+                v-for="(item, idx) in group.items"
+                :key="item.mangaId"
+                :to="`/manga/${item.mangaId}`"
                 :style="{ '--stagger-index': idx }"
-                class="stagger-item rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-md pr-gutter-md hover:bg-surface-container-low active:scale-[0.99] transition-all duration-state-change ease-state-change"
-                @click="!ch.externalUrl && ch.mangaId ? setActiveReaderMangaId(ch.mangaId) : undefined"
+                class="stagger-item group rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-md pr-gutter-md hover:bg-surface-container-low active:scale-[0.99] transition-all duration-state-change ease-state-change"
               >
                 <div class="flex items-stretch gap-gutter-md min-w-0 flex-1">
                   <KomaCoverImage
-                    :src="ch.mangaCoverUrl"
-                    :alt="`${ch.mangaTitle || 'Manga'} cover`"
+                    :src="item.coverUrl"
+                    :alt="`${item.mangaTitle} cover`"
                     container-class="w-20 min-h-[112px] border-r border-outline-variant"
                   />
                   <div class="py-gutter-sm flex flex-col justify-center gap-gutter-xs min-w-0 flex-1">
-                    <span class="font-title text-title-sm text-on-surface line-clamp-2">
-                      {{ ch.mangaTitle || 'Manga Chapter' }}
+                    <span class="font-title text-title-sm text-on-surface line-clamp-2 group-hover:text-primary transition-colors duration-state-change">
+                      {{ item.mangaTitle }}
                     </span>
                     <span class="font-body text-body-sm text-on-surface-variant truncate">
-                      {{ formatChapterLabel(ch.volume, ch.chapter) }} · {{ ch.scanlationGroupName }}
+                      {{ item.chapterRangeLabel }} · {{ item.latestGroupName }}
                     </span>
                     <div class="flex flex-wrap items-center gap-1.5">
-                      <KomaRatingBadge v-if="ch.mangaContentRating" :rating="ch.mangaContentRating" />
+                      <KomaRatingBadge v-if="item.contentRating" :rating="item.contentRating" />
                       <span
-                        v-if="ch.externalUrl"
-                        class="inline-flex items-center font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container"
+                        class="inline-flex items-center font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-primary border border-primary text-on-primary tabular-nums"
                       >
-                        External
-                      </span>
-                      <span
-                        v-else-if="!isChapterRead(ch.id)"
-                        class="font-label text-label-sm text-primary"
-                      >
-                        Unread
-                      </span>
-                      <span
-                        v-else
-                        class="font-label text-label-sm text-on-surface-variant"
-                      >
-                        Read
+                        {{ item.unreadCountLabel }}
                       </span>
                     </div>
                   </div>
                 </div>
                 <span class="py-gutter-sm self-center font-mono text-mono-sm text-on-surface-variant tabular-nums shrink-0">
-                  {{ formatRelativeTime(ch.publishAt, true) }}
+                  {{ formatRelativeTime(item.latestPublishAt, true) }}
                 </span>
-              </component>
+              </NuxtLink>
             </div>
           </section>
 
           <KomaPagination
             :page="updatesPage"
             :page-size="updatesPageSize"
-            :total="updatesTotal"
+            :total="mergedUpdates.length"
             aria-label="Updates pages"
             @update:page="onUpdatesPageChange"
           />
@@ -271,8 +382,8 @@
 </template>
 
 <script setup lang="ts">
-import type { NormalizedChapter } from '~/types/mangadex'
-import type { LibraryEntry, LibraryStatus } from '~/composables/useKomaLibrary'
+import type { ContentRating, NormalizedChapter, NormalizedManga } from '~/types/mangadex'
+import type { LibraryEntry, LibraryStatus, ReadingProgress } from '~/composables/useKomaLibrary'
 import {
   formatChapterLabel,
   formatRelativeTime,
@@ -283,47 +394,75 @@ useHead({
   title: 'Koma — Library',
 })
 
-const NuxtLinkComponent = resolveComponent('NuxtLink')
-
 const { settings } = useKomaSettings()
 const {
   shelves,
   allEntries,
+  recentlyReadList,
+  readMangaIds,
+  getEntry,
   getEntriesForShelf,
   getProgress,
-  isChapterRead,
+  getMangaReadBaseline,
   createShelf,
 } = useKomaLibrary()
 const { isMangaCached } = useOfflineDownloads()
-const { fetchLatestUpdates } = useMangaDex()
+const { fetchReadMangaFeeds } = useMangaDex()
 const { setActiveReaderMangaId } = useAppNavigation()
 
+interface FetchedMangaFeed {
+  chapters: NormalizedChapter[]
+  total: number
+  manga?: NormalizedManga
+}
+
+interface MergedMangaUpdate {
+  mangaId: string
+  mangaTitle: string
+  coverUrl: string | null
+  contentRating?: ContentRating
+  unreadCount: number
+  hasMore: boolean
+  unreadCountLabel: string
+  chapterRangeLabel: string
+  latestGroupName: string
+  latestPublishAt: string
+}
+
 interface LibraryPageState {
-  activeTab: 'shelves' | 'updates'
+  activeTab: 'recent' | 'shelves' | 'updates'
+  recentPage: number
   selectedShelfId: string
   shelfPage: number
-  updates: NormalizedChapter[]
-  updatesTotal: number
   updatesPage: number
+  readFeeds: Record<string, FetchedMangaFeed>
   loadedUpdatesKey: string
 }
 
 const libraryState = useState<LibraryPageState>('koma:libraryPageState', () => ({
-  activeTab: 'shelves',
+  activeTab: 'recent',
+  recentPage: 1,
   selectedShelfId: 'all',
   shelfPage: 1,
-  updates: [],
-  updatesTotal: 0,
   updatesPage: 1,
+  readFeeds: {},
   loadedUpdatesKey: '',
 }))
 
 const activeTab = computed({
   get: () => libraryState.value.activeTab,
-  set: (val: 'shelves' | 'updates') => {
+  set: (val: 'recent' | 'shelves' | 'updates') => {
     libraryState.value.activeTab = val
   },
 })
+const recentPage = computed({
+  get: () => libraryState.value.recentPage,
+  set: (val: number) => {
+    libraryState.value.recentPage = val
+  },
+})
+const recentPageSize = 8
+
 const selectedShelfId = computed({
   get: () => libraryState.value.selectedShelfId,
   set: (val: string) => {
@@ -341,18 +480,6 @@ const shelfPage = computed({
 })
 const shelfPageSize = 8
 
-const updates = computed({
-  get: () => libraryState.value.updates,
-  set: (val: NormalizedChapter[]) => {
-    libraryState.value.updates = val
-  },
-})
-const updatesTotal = computed({
-  get: () => libraryState.value.updatesTotal,
-  set: (val: number) => {
-    libraryState.value.updatesTotal = val
-  },
-})
 const updatesPage = computed({
   get: () => libraryState.value.updatesPage,
   set: (val: number) => {
@@ -365,19 +492,131 @@ const updatesError = ref('')
 
 const currentUpdatesKey = computed(() =>
   [
-    allEntries.value.map((e) => e.mangaId).sort().join(','),
+    [...readMangaIds.value].sort().join(','),
     settings.value.chapterLanguage,
-    settings.value.contentRatings.join(','),
-    updatesPage.value,
   ].join('|'),
 )
 
-const unreadUpdatesCount = computed(() => updates.value.filter((u) => !isChapterRead(u.id)).length)
+// Merge unread updates per read manga (deduplicated across multiple scanlation groups)
+const mergedUpdates = computed<MergedMangaUpdate[]>(() => {
+  const results: MergedMangaUpdate[] = []
+
+  for (const mangaId of readMangaIds.value) {
+    const feed = libraryState.value.readFeeds[mangaId]
+    if (!feed || !feed.chapters.length) continue
+
+    const baseline = getMangaReadBaseline(mangaId)
+    const entry = getEntry(mangaId)
+    const prog = getProgress(mangaId)
+
+    // Deduplicate chapters by chapter number (or id when unnumbered), keeping preferred/readable/newest release
+    const byChapterKey = new Map<string, NormalizedChapter>()
+    for (const ch of feed.chapters) {
+      const key = ch.chapter !== null && ch.chapter !== '' ? ch.chapter : `id:${ch.id}`
+      const existing = byChapterKey.get(key)
+      if (!existing) {
+        byChapterKey.set(key, ch)
+        continue
+      }
+      const prefId = entry?.preferredGroupId
+      if (prefId && ch.scanlationGroupId === prefId && existing.scanlationGroupId !== prefId) {
+        byChapterKey.set(key, ch)
+        continue
+      }
+      const chReadable = !ch.externalUrl && ch.pages > 0
+      const exReadable = !existing.externalUrl && existing.pages > 0
+      if (chReadable && !exReadable) {
+        byChapterKey.set(key, ch)
+      }
+    }
+
+    const unreadNew: NormalizedChapter[] = []
+    for (const ch of byChapterKey.values()) {
+      if (baseline.readChapterIds.has(ch.id)) continue
+      if (ch.chapter !== null && ch.chapter !== '' && baseline.readChapterNumbers.has(ch.chapter)) continue
+
+      if (ch.chapterNumeric !== null && baseline.highestNumericChapter !== null) {
+        if (ch.chapterNumeric > baseline.highestNumericChapter) {
+          unreadNew.push(ch)
+        }
+      } else {
+        const pubTime = new Date(ch.publishAt).getTime() || 0
+        if (pubTime > baseline.lastReadAt) {
+          unreadNew.push(ch)
+        }
+      }
+    }
+
+    if (!unreadNew.length) continue
+
+    // Sort unread chapters newest publishAt first (tie-break by numeric chapter desc)
+    unreadNew.sort((a, b) => {
+      const timeDiff = new Date(b.publishAt).getTime() - new Date(a.publishAt).getTime()
+      if (timeDiff !== 0) return timeDiff
+      return (b.chapterNumeric ?? -1) - (a.chapterNumeric ?? -1)
+    })
+
+    const latest = unreadNew[0]
+    const numericUnread = unreadNew
+      .filter((c) => c.chapterNumeric !== null)
+      .sort((a, b) => (a.chapterNumeric ?? 0) - (b.chapterNumeric ?? 0))
+
+    let chapterRangeLabel: string
+    if (unreadNew.length === 1) {
+      chapterRangeLabel = formatChapterLabel(latest.volume, latest.chapter)
+    } else if (numericUnread.length >= 2) {
+      const oldestNum = numericUnread[0]
+      const newestNum = numericUnread[numericUnread.length - 1]
+      chapterRangeLabel = `Ch. ${oldestNum.chapter} – Ch. ${newestNum.chapter}`
+    } else {
+      chapterRangeLabel = `Latest: ${formatChapterLabel(latest.volume, latest.chapter)}`
+    }
+
+    const hasMore = feed.total > feed.chapters.length && unreadNew.length >= byChapterKey.size
+    const unreadCount = unreadNew.length
+    const unreadCountLabel = hasMore
+      ? `${unreadCount}+ new chapters`
+      : `${unreadCount} new ${unreadCount === 1 ? 'chapter' : 'chapters'}`
+
+    results.push({
+      mangaId,
+      mangaTitle: feed.manga?.title || prog?.mangaTitle || entry?.title || latest.mangaTitle || 'Manga',
+      coverUrl: feed.manga?.coverUrl ?? prog?.coverUrl ?? entry?.coverUrl ?? latest.mangaCoverUrl ?? null,
+      contentRating: feed.manga?.contentRating || prog?.contentRating || entry?.contentRating || latest.mangaContentRating,
+      unreadCount,
+      hasMore,
+      unreadCountLabel,
+      chapterRangeLabel,
+      latestGroupName: latest.scanlationGroupName,
+      latestPublishAt: latest.publishAt,
+    })
+  }
+
+  return results.sort(
+    (a, b) => new Date(b.latestPublishAt).getTime() - new Date(a.latestPublishAt).getTime(),
+  )
+})
+
+const totalUnreadChaptersCount = computed(() =>
+  mergedUpdates.value.reduce((sum, item) => sum + item.unreadCount, 0),
+)
+
+const updatesBadge = computed(() => {
+  const total = totalUnreadChaptersCount.value
+  if (!total) return null
+  return mergedUpdates.value.some((item) => item.hasMore) ? `${total}+` : total
+})
 
 const libraryTabs = computed(() => [
+  { id: 'recent', label: 'Recently Read' },
   { id: 'shelves', label: 'Shelves' },
-  { id: 'updates', label: 'Updates', badge: unreadUpdatesCount.value || null },
+  { id: 'updates', label: 'Updates', badge: updatesBadge.value },
 ])
+
+const paginatedRecentList = computed(() => {
+  const start = (recentPage.value - 1) * recentPageSize
+  return recentlyReadList.value.slice(start, start + recentPageSize)
+})
 
 const shelfEntries = computed(() => getEntriesForShelf(selectedShelfId.value))
 
@@ -386,16 +625,41 @@ const paginatedShelfEntries = computed(() => {
   return shelfEntries.value.slice(start, start + shelfPageSize)
 })
 
+const paginatedMergedUpdates = computed(() => {
+  const start = (updatesPage.value - 1) * updatesPageSize
+  return mergedUpdates.value.slice(start, start + updatesPageSize)
+})
+
 const selectedShelfName = computed(() => {
   if (selectedShelfId.value === 'all') return 'All Shelves'
   return shelves.value.find((s) => s.id === selectedShelfId.value)?.name || 'Shelf'
 })
 
 const headerSubtitle = computed(() => {
+  const upd = totalUnreadChaptersCount.value
+  if (activeTab.value === 'recent') {
+    const count = recentlyReadList.value.length
+    return `Recently Read · ${count} series${upd ? ` · ${upd} new` : ''}`
+  }
+  if (activeTab.value === 'updates') {
+    const seriesCount = mergedUpdates.value.length
+    if (!readMangaIds.value.length) return 'Updates · No read series yet'
+    if (!seriesCount) return `All caught up · ${readMangaIds.value.length} read series`
+    return `${seriesCount} series · ${upd} unread ${upd === 1 ? 'chapter' : 'chapters'}`
+  }
   const count = shelfEntries.value.length
-  const upd = unreadUpdatesCount.value
-  return `${selectedShelfName.value} · ${count} ${count === 1 ? 'series' : 'series'}${upd ? ` · ${upd} updates` : ''}`
+  return `${selectedShelfName.value} · ${count} series${upd ? ` · ${upd} new` : ''}`
 })
+
+function resolveProgressRating(item: ReadingProgress): ContentRating {
+  return item.contentRating || getEntry(item.mangaId)?.contentRating || 'safe'
+}
+
+function buildRecentSubtitle(item: ReadingProgress): string {
+  const chPart = `Ch. ${item.chapterNumber || '1'}`
+  const pagePart = item.totalPages > 0 ? `p. ${item.page}/${item.totalPages}` : `p. ${item.page}`
+  return `${chPart} · ${pagePart}`
+}
 
 function selectShelf(id: string) {
   selectedShelfId.value = id
@@ -438,35 +702,42 @@ function statusShortBadge(status: LibraryStatus): string {
 }
 
 const groupedUpdates = computed(() => {
-  const buckets: Record<'Today' | 'Yesterday' | 'Earlier', NormalizedChapter[]> = {
+  const buckets: Record<'Today' | 'Yesterday' | 'Earlier', MergedMangaUpdate[]> = {
     Today: [],
     Yesterday: [],
     Earlier: [],
   }
-  updates.value.forEach((ch) => {
-    const b = getDayBucket(ch.publishAt)
-    buckets[b].push(ch)
+  paginatedMergedUpdates.value.forEach((item) => {
+    const b = getDayBucket(item.latestPublishAt)
+    buckets[b].push(item)
   })
   return (['Today', 'Yesterday', 'Earlier'] as const)
     .filter((b) => buckets[b].length > 0)
     .map((bucket) => ({ bucket, items: buckets[bucket] }))
 })
 
-async function loadUpdates() {
+async function loadUpdates(force = false) {
+  if (!readMangaIds.value.length) {
+    libraryState.value.readFeeds = {}
+    libraryState.value.loadedUpdatesKey = currentUpdatesKey.value
+    loadingUpdates.value = false
+    updatesError.value = ''
+    return
+  }
+  if (!force && libraryState.value.loadedUpdatesKey === currentUpdatesKey.value && Object.keys(libraryState.value.readFeeds).length) {
+    return
+  }
+
   loadingUpdates.value = true
   updatesError.value = ''
   const reqKey = currentUpdatesKey.value
   try {
-    const libraryIds = allEntries.value.map((e) => e.mangaId)
-    const res = await fetchLatestUpdates({
-      mangaIds: libraryIds.length ? libraryIds : undefined,
+    const feeds = await fetchReadMangaFeeds({
+      mangaIds: readMangaIds.value,
       translatedLanguage: settings.value.chapterLanguage,
-      contentRatings: settings.value.contentRatings,
-      limit: updatesPageSize,
-      offset: (updatesPage.value - 1) * updatesPageSize,
+      perMangaLimit: 100,
     })
-    updates.value = res.chapters
-    updatesTotal.value = res.total
+    libraryState.value.readFeeds = feeds
     libraryState.value.loadedUpdatesKey = reqKey
   } catch (err: any) {
     updatesError.value = err?.message || 'Unable to load latest updates.'
@@ -477,13 +748,17 @@ async function loadUpdates() {
 
 function onUpdatesPageChange(next: number) {
   updatesPage.value = next
-  loadUpdates()
   if (import.meta.client) window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
-onMounted(() => {
-  if (libraryState.value.loadedUpdatesKey !== currentUpdatesKey.value || !libraryState.value.updates.length) {
-    loadUpdates()
+watch(currentUpdatesKey, (nextKey, prevKey) => {
+  if (nextKey !== prevKey) {
+    updatesPage.value = 1
+    loadUpdates(true)
   }
+})
+
+onMounted(() => {
+  loadUpdates()
 })
 </script>
