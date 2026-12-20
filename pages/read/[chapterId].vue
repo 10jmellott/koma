@@ -1,12 +1,12 @@
 <template>
   <div
-    class="min-h-screen overflow-x-clip transition-colors duration-surface-enter ease-surface-enter select-none"
+    class="min-h-[100dvh] overflow-x-clip transition-colors duration-surface-enter ease-surface-enter select-none"
     :class="canvasRootClass"
     :style="canvasBgStyle"
   >
     <div
-      class="min-h-screen mx-auto flex flex-col justify-between transition-all duration-surface-enter"
-      :class="isDoubleSpreadActive ? 'max-w-5xl' : 'max-w-md sm:max-w-xl md:max-w-3xl'"
+      class="min-h-[100dvh] w-full mx-auto flex flex-col justify-between transition-all duration-surface-enter"
+      :class="isDoubleSpreadActive ? 'max-w-[82rem]' : 'max-w-[54rem]'"
     >
       <!-- Minimalist Top HUD -->
       <header
@@ -241,7 +241,7 @@
           @touchend.passive="onTouchEnd"
         >
           <div
-            class="w-full relative overflow-hidden flex items-center justify-center min-h-[60vh]"
+            class="w-full relative overflow-hidden flex items-center justify-center min-h-[60dvh]"
             :class="[
               displayedPagedIndices.some((idx) => !loadedPages.has(idx)) ? pageSkeletonBgClass : '',
               isRtl && displayedPagedIndices.length > 1 ? 'flex-row-reverse' : 'flex-row',
@@ -305,7 +305,7 @@
             v-if="ergonomicsOpen"
             id="ergonomics-sheet"
             aria-labelledby="ergonomics-heading"
-            class="mx-gutter-sm mb-gutter-md rounded-lg border p-gutter-md flex flex-col gap-gutter-md z-30"
+            class="w-[min(calc(100%-1rem),34rem)] mx-auto mb-gutter-md rounded-lg border p-gutter-md flex flex-col gap-gutter-md z-30"
             :class="hudSurfaceClass"
           >
             <div class="flex items-center justify-between border-b pb-gutter-sm" :class="hudBorderClass">

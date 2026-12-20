@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen bg-surface text-on-surface flex items-center justify-center p-page-margin">
+  <div class="min-h-[100dvh] bg-surface text-on-surface flex items-center justify-center p-page-margin">
     <div class="max-w-md w-full">
       <KomaEmptyState
         icon="menu_book"

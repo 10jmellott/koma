@@ -5,15 +5,15 @@
         <NuxtLink
           to="/search"
           aria-label="Search manga"
-          class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low text-on-surface border border-outline-variant transition-all duration-state-change ease-state-change hover:bg-surface-container active:scale-95"
+          class="koma-mobile-only inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low text-on-surface border border-outline-variant transition-all duration-state-change ease-state-change hover:bg-surface-container active:scale-95"
         >
           <KomaIcon name="search" size-class="text-title-md" />
         </NuxtLink>
       </template>
     </KomaTopBar>
 
-    <main class="px-page-margin pt-gutter-md flex flex-col gap-gutter-xl">
-      <!-- Continue Reading Dual Rail -->
+    <main class="koma-main-inner pt-gutter-md flex flex-col gap-gutter-xl">
+      <!-- Continue Reading / Featured Rail -->
       <section aria-labelledby="rail-heading" class="flex flex-col gap-gutter-sm">
         <div class="flex items-center justify-between gap-gutter-sm">
           <div class="flex items-center gap-gutter-sm min-w-0">
@@ -35,9 +35,9 @@
         </div>
 
         <!-- Real Continue Reading Progress (excludes Erotica & 18+) -->
-        <div v-if="homeContinueReading.length" class="grid grid-cols-2 gap-gutter-md items-stretch">
+        <div v-if="homeContinueReading.length" class="koma-featured-grid">
           <NuxtLink
-            v-for="(item, idx) in homeContinueReading.slice(0, 2)"
+            v-for="(item, idx) in homeContinueReading.slice(0, 4)"
             :key="item.mangaId"
             :to="`/read/${item.chapterId}`"
             :style="{ '--stagger-index': idx }"
@@ -69,7 +69,7 @@
         </div>
 
         <!-- Curated Live Picks when no local reading history yet -->
-        <div v-else-if="featuredPicks.length" class="grid grid-cols-2 gap-gutter-md items-stretch">
+        <div v-else-if="featuredPicks.length" class="koma-featured-grid">
           <NuxtLink
             v-for="(manga, idx) in featuredPicks"
             :key="manga.id"
@@ -104,9 +104,9 @@
         </div>
 
         <!-- Skeletons for Featured Rail -->
-        <div v-else class="grid grid-cols-2 gap-gutter-md">
+        <div v-else class="koma-featured-grid">
           <div
-            v-for="n in 2"
+            v-for="n in 4"
             :key="n"
             aria-hidden="true"
             class="rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden"
@@ -135,7 +135,7 @@
           <div
             role="tabpanel"
             :aria-labelledby="`tab-${activeTab}`"
-            class="flex flex-col gap-gutter-sm"
+            class="flex flex-col gap-gutter-md"
             :key="`${activeTab}-${page}`"
           >
             <!-- Loading State -->
@@ -143,7 +143,9 @@
               <div class="flex items-center px-gutter-xs py-gutter-xs">
                 <KomaSpinner size="sm" label="Loading feed…" class="text-primary" />
               </div>
-              <KomaSkeletonRow v-for="n in 5" :key="n" />
+              <div class="koma-card-grid">
+                <KomaSkeletonRow v-for="n in 6" :key="n" />
+              </div>
             </template>
 
             <!-- Error State -->
@@ -183,25 +185,27 @@
 
             <!-- Results -->
             <template v-else>
-              <KomaMangaRowCard
-                v-for="(manga, idx) in items"
-                :key="manga.id"
-                :to="`/manga/${manga.id}`"
-                :title="manga.title"
-                :cover-url="manga.coverUrl"
-                :subtitle="buildRowSubtitle(manga)"
-                :content-rating="manga.contentRating"
-                :tags="manga.tags.filter((t) => t.group === 'genre' || t.group === 'theme').map((t) => t.name)"
-                :max-tags="3"
-                :style="{ '--stagger-index': idx }"
-                class="stagger-item"
-              >
-                <template #right>
-                  <span class="font-mono text-mono-sm text-tertiary tabular-nums">
-                    {{ formatRating(manga.bayesianRating) }}
-                  </span>
-                </template>
-              </KomaMangaRowCard>
+              <div class="koma-card-grid">
+                <KomaMangaRowCard
+                  v-for="(manga, idx) in items"
+                  :key="manga.id"
+                  :to="`/manga/${manga.id}`"
+                  :title="manga.title"
+                  :cover-url="manga.coverUrl"
+                  :subtitle="buildRowSubtitle(manga)"
+                  :content-rating="manga.contentRating"
+                  :tags="manga.tags.filter((t) => t.group === 'genre' || t.group === 'theme').map((t) => t.name)"
+                  :max-tags="3"
+                  :style="{ '--stagger-index': idx }"
+                  class="stagger-item h-full"
+                >
+                  <template #right>
+                    <span class="font-mono text-mono-sm text-tertiary tabular-nums">
+                      {{ formatRating(manga.bayesianRating) }}
+                    </span>
+                  </template>
+                </KomaMangaRowCard>
+              </div>
 
               <KomaPagination
                 :page="page"
@@ -215,8 +219,8 @@
         </Transition>
       </section>
 
-      <!-- Settings Link -->
-      <section aria-label="Preferences" class="pb-gutter-sm">
+      <!-- Settings Link (mobile-only; desktop rail hosts Settings permanently) -->
+      <section aria-label="Preferences" class="koma-mobile-only pb-gutter-sm">
         <NuxtLink
           to="/settings"
           class="group koma-card-hover rounded-lg bg-surface-container-low border border-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md hover:bg-surface-container hover:border-outline/60"
@@ -374,7 +378,7 @@ async function loadFeed() {
     total.value = res.total
     homeState.value.loadedKey = requestKey
     if (page.value === 1 && res.items.length >= 2 && !featuredPicks.value.length) {
-      featuredPicks.value = res.items.slice(0, 2)
+      featuredPicks.value = res.items.slice(0, 4)
     }
   } catch (err: any) {
     errorMsg.value = err?.message || 'Unable to load discovery feed.'

@@ -31,27 +31,29 @@
       </template>
     </KomaTopBar>
 
-    <main class="px-page-margin pt-gutter-md flex flex-col gap-gutter-xl">
+    <main class="koma-main-inner pt-gutter-md flex flex-col gap-gutter-xl">
       <!-- Loading Skeleton -->
       <template v-if="loadingManga">
         <div class="flex items-center px-gutter-xs">
           <KomaSpinner size="sm" label="Loading series details…" class="text-primary" />
         </div>
-        <div class="rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden grid grid-cols-[120px_1fr] animate-pulse">
-          <div class="min-h-[176px] bg-surface-container border-r border-outline-variant flex items-center justify-center">
-            <KomaSpinner size="md" class="text-on-surface-variant/60" />
-          </div>
-          <div class="p-gutter-md flex flex-col justify-between gap-gutter-sm">
-            <div class="flex flex-col gap-gutter-xs">
-              <div class="w-4/5 h-5 rounded-full bg-surface-container" />
-              <div class="w-1/2 h-3 rounded-full bg-surface-container-low" />
+        <div class="koma-split-layout">
+          <div class="koma-split-aside rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden koma-series-hero animate-pulse">
+            <div class="koma-series-hero-cover min-h-[176px] bg-surface-container border-r border-outline-variant flex items-center justify-center">
+              <KomaSpinner size="md" class="text-on-surface-variant/60" />
             </div>
-            <div class="w-3/5 h-3 rounded-full bg-surface-container" />
-            <div class="w-full h-9 rounded-full bg-surface-container" />
+            <div class="p-gutter-md flex flex-col justify-between gap-gutter-sm">
+              <div class="flex flex-col gap-gutter-xs">
+                <div class="w-4/5 h-5 rounded-full bg-surface-container" />
+                <div class="w-1/2 h-3 rounded-full bg-surface-container-low" />
+              </div>
+              <div class="w-3/5 h-3 rounded-full bg-surface-container" />
+              <div class="w-full h-9 rounded-full bg-surface-container" />
+            </div>
           </div>
-        </div>
-        <div class="flex flex-col gap-gutter-sm">
-          <KomaSkeletonRow v-for="n in 4" :key="n" cover-width-class="w-0" />
+          <div class="koma-split-main flex flex-col gap-gutter-sm">
+            <KomaSkeletonRow v-for="n in 4" :key="n" cover-width-class="w-0" />
+          </div>
         </div>
       </template>
 
@@ -75,373 +77,375 @@
 
       <!-- Loaded Series -->
       <template v-else>
-        <!-- Hero Metadata Card -->
-        <section aria-label="Series overview" class="flex flex-col gap-gutter-md panel-enter">
-          <div class="rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden grid grid-cols-[120px_1fr] sm:grid-cols-[148px_1fr]">
-            <KomaCoverImage
-              :src="manga.coverUrlLarge || manga.coverUrl"
-              :alt="`${manga.title} cover`"
-              container-class="w-full h-full min-h-[176px] border-r border-outline-variant"
-            />
+        <div class="koma-split-layout">
+          <!-- Hero Metadata Dossier (sticky left column on desktop, stacked on mobile) -->
+          <section aria-label="Series overview" class="koma-split-aside flex flex-col gap-gutter-md panel-enter">
+            <div class="rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden koma-series-hero">
+              <KomaCoverImage
+                :src="manga.coverUrlLarge || manga.coverUrl"
+                :alt="`${manga.title} cover`"
+                container-class="koma-series-hero-cover w-full h-full min-h-[176px] border-r border-outline-variant"
+              />
 
-            <div class="p-gutter-md flex flex-col justify-between gap-gutter-sm min-w-0">
-              <div class="flex flex-col gap-gutter-xs">
-                <h1 class="font-headline text-headline-md text-on-surface leading-tight">
-                  {{ manga.title }}
-                </h1>
-                <p class="font-body text-body-sm text-on-surface-variant line-clamp-1">
-                  {{ creatorLine }}
-                </p>
-              </div>
-
-              <div class="flex flex-wrap items-center gap-gutter-sm">
-                <span class="font-mono text-mono-sm text-tertiary tabular-nums">
-                  {{ formatRating(manga.bayesianRating) }} ★
-                </span>
-                <span class="font-label text-label-sm text-on-surface-variant">
-                  {{ statusAndLangs }}
-                </span>
-              </div>
-
-              <NuxtLink
-                v-if="primaryReadChapter"
-                :to="`/read/${primaryReadChapter.id}`"
-                class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-primary border border-primary text-on-primary px-gutter-md py-gutter-xs font-label text-label-lg hover:bg-primary-container hover:border-primary-container active:scale-95 transition-all duration-state-change"
-                @click="setActiveReaderMangaId(mangaId)"
-              >
-                <KomaIcon name="menu_book" size-class="text-body-md" />
-                <span>{{ primaryCtaLabel }}</span>
-              </NuxtLink>
-              <a
-                v-else-if="firstExternalChapter?.externalUrl"
-                :href="firstExternalChapter.externalUrl"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container px-gutter-md py-gutter-xs font-label text-label-lg hover:bg-surface-variant hover:border-surface-variant active:scale-95 transition-all duration-state-change"
-              >
-                <span>Read External</span>
-                <KomaIcon name="open_in_new" size-class="text-body-sm" />
-              </a>
-              <span
-                v-else-if="loadingChapters"
-                class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-surface-container border border-surface-container text-on-surface-variant px-gutter-md py-gutter-xs font-label text-label-sm"
-              >
-                <KomaSpinner size="sm" class="text-primary" />
-                <span>Loading chapters…</span>
-              </span>
-              <span
-                v-else
-                class="inline-flex items-center justify-center rounded-full bg-surface-container border border-surface-container text-on-surface-variant px-gutter-md py-gutter-xs font-label text-label-sm"
-              >
-                No readable chapters yet
-              </span>
-            </div>
-          </div>
-
-          <!-- Synopsis -->
-          <div
-            v-if="manga.description"
-            class="rounded-lg bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-gutter-xs"
-          >
-            <p
-              class="font-body text-body-md text-on-surface-variant leading-relaxed"
-              :class="synopsisExpanded ? '' : 'line-clamp-3'"
-            >
-              {{ manga.description }}
-            </p>
-            <button
-              v-if="manga.description.length > 180"
-              type="button"
-              class="self-start font-label text-label-sm text-primary hover:underline"
-              @click="synopsisExpanded = !synopsisExpanded"
-            >
-              {{ synopsisExpanded ? 'Show less' : 'Read full synopsis' }}
-            </button>
-          </div>
-
-          <!-- Tags (Clickable to Search) -->
-          <div class="flex flex-wrap items-center gap-gutter-xs">
-            <KomaRatingBadge :rating="manga.contentRating" />
-            <NuxtLink
-              v-for="tag in manga.tags.slice(0, 10)"
-              :key="tag.id"
-              :to="{ path: '/search', query: { tag: tag.name } }"
-              class="inline-flex items-center font-label text-label-sm px-gutter-md py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change"
-            >
-              {{ tag.name }}
-            </NuxtLink>
-          </div>
-
-          <!-- Shelf Assignment Bar (smoothly opens once saved to Library) -->
-          <KomaCollapse :open="Boolean(libraryEntry)">
-            <div
-              v-if="libraryEntry"
-              class="rounded-lg bg-surface-container-low border border-outline-variant p-gutter-sm flex flex-col gap-gutter-xs"
-            >
-              <div class="flex items-center justify-between">
-                <span class="font-label text-label-sm text-on-surface-variant">Assigned shelves</span>
-                <button
-                  type="button"
-                  class="font-label text-label-sm text-error hover:underline active:scale-95 transition-transform duration-state-change"
-                  @click="removeFromLibrary(manga.id)"
-                >
-                  Remove
-                </button>
-              </div>
-              <div class="flex flex-wrap gap-1.5">
-                <KomaChip
-                  v-for="shelf in shelves"
-                  :key="shelf.id"
-                  interactive
-                  size="compact"
-                  :active="libraryEntry.shelfIds.includes(shelf.id)"
-                  :variant="libraryEntry.shelfIds.includes(shelf.id) ? 'primary' : 'default'"
-                  @click="toggleMangaShelf(manga.id, shelf.id)"
-                >
-                  {{ shelf.name }}
-                </KomaChip>
-              </div>
-            </div>
-          </KomaCollapse>
-        </section>
-
-        <!-- Chapter List with Group Deduplication & Gap Detection -->
-        <section aria-labelledby="chapters-heading" class="flex flex-col gap-gutter-sm">
-          <div class="flex items-baseline justify-between gap-gutter-sm flex-wrap">
-            <div class="flex items-center gap-gutter-sm">
-              <h2 id="chapters-heading" class="font-title text-title-md text-on-surface">
-                {{ chapterLanguageName }} Chapters
-              </h2>
-              <KomaSpinner v-if="loadingChapters" size="sm" class="text-primary" />
-              <span v-else class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-                ({{ chapterCount }})
-              </span>
-            </div>
-
-            <div class="flex items-center gap-gutter-sm">
-              <button
-                v-if="availableGroups.length > 1"
-                type="button"
-                class="font-label text-label-sm text-primary hover:underline truncate max-w-[180px] active:scale-95 transition-transform duration-state-change"
-                @click="cyclePreferredGroup"
-              >
-                Preferred: {{ preferredGroupName || 'Auto' }}
-              </button>
-              <button
-                type="button"
-                class="inline-flex items-center gap-1 rounded-full bg-surface-container-low border border-outline-variant px-gutter-sm py-0.5 font-label text-label-sm text-on-surface-variant hover:text-on-surface active:scale-95 transition-all duration-state-change"
-                @click="reverseChapters = !reverseChapters"
-              >
-                <KomaIcon
-                  name="swap_vert"
-                  size-class="text-body-sm transition-transform duration-surface-enter ease-spring"
-                  :class="reverseChapters ? 'rotate-180' : ''"
-                />
-                <span>{{ reverseChapters ? 'Oldest' : 'Newest' }}</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Language Filter Pills if multiple available -->
-          <div v-if="manga.availableLanguages.length > 1" class="flex flex-wrap gap-1.5">
-            <KomaChip
-              v-for="lang in manga.availableLanguages.slice(0, 8)"
-              :key="lang"
-              interactive
-              size="compact"
-              :active="selectedLang === lang"
-              :variant="selectedLang === lang ? 'secondary' : 'default'"
-              @click="changeLanguage(lang)"
-            >
-              {{ formatLanguageCode(lang) }}
-            </KomaChip>
-          </div>
-
-          <!-- Chapter Skeleton -->
-          <div
-            v-if="loadingChapters"
-            class="flex flex-col divide-y divide-outline-variant border-y border-outline-variant"
-          >
-            <div class="py-gutter-sm px-gutter-xs flex items-center">
-              <KomaSpinner size="sm" label="Loading chapter list…" class="text-primary" />
-            </div>
-            <div
-              v-for="n in 5"
-              :key="n"
-              aria-hidden="true"
-              class="py-gutter-md px-gutter-xs flex items-center justify-between gap-gutter-md"
-            >
-              <div class="flex flex-col gap-gutter-xs flex-1">
-                <div class="w-32 h-3.5 rounded-full bg-surface-container koma-shimmer" />
-                <div class="w-44 h-2.5 rounded-full bg-surface-container-low koma-shimmer" />
-              </div>
-              <div class="w-10 h-3 rounded-full bg-surface-container koma-shimmer" />
-            </div>
-          </div>
-
-          <KomaEmptyState
-            v-else-if="!displayedTimeline.length"
-            icon="translate"
-            :title="`No ${chapterLanguageName} chapters found`"
-            description="Try selecting another available translation language above."
-          />
-
-          <div
-            v-else
-            class="flex flex-col divide-y divide-outline-variant border-y border-outline-variant"
-          >
-            <template v-for="(item, idx) in visibleTimeline" :key="item.kind === 'gap' ? `gap-${item.from}-${item.to}` : item.chapterKey">
-              <!-- Inline Chapter Gap Warning -->
-              <div
-                v-if="item.kind === 'gap'"
-                class="py-gutter-sm px-gutter-md bg-tertiary-container text-on-tertiary-container flex items-center gap-gutter-sm"
-              >
-                <KomaIcon name="warning" size-class="text-title-sm shrink-0" />
-                <span class="font-label text-label-sm">
-                  {{
-                    item.from === item.to
-                      ? `Missing Chapter ${item.from} in ${item.language}`
-                      : `Missing Chapters ${item.from}–${item.to} in ${item.language}`
-                  }}
-                </span>
-              </div>
-
-              <!-- Chapter Row -->
-              <div
-                v-else
-                :style="idx < 10 ? { '--stagger-index': idx } : undefined"
-                :class="idx < 10 ? 'stagger-item' : ''"
-                class="flex flex-col"
-              >
-                <div class="py-gutter-md px-gutter-xs flex items-center justify-between gap-gutter-sm hover:bg-surface-container-low transition-colors duration-state-change">
-                  <component
-                    :is="item.primary.externalUrl ? 'a' : NuxtLinkComponent"
-                    :to="item.primary.externalUrl ? undefined : `/read/${item.primary.id}`"
-                    :href="item.primary.externalUrl || undefined"
-                    :target="item.primary.externalUrl ? '_blank' : undefined"
-                    :rel="item.primary.externalUrl ? 'noopener noreferrer' : undefined"
-                    class="flex-1 flex flex-col gap-gutter-xs min-w-0"
-                    @click="!item.primary.externalUrl ? setActiveReaderMangaId(mangaId) : undefined"
-                  >
-                    <div class="flex flex-wrap items-center gap-gutter-sm">
-                      <span
-                        class="font-title text-title-sm"
-                        :class="isChapterRead(item.primary.id) ? 'text-on-surface-variant' : 'text-on-surface'"
-                      >
-                        {{ formatChapterLabel(item.primary.volume, item.primary.chapter) }}
-                      </span>
-
-                      <span
-                        v-if="progressForChapter(item.primary.id)"
-                        class="font-mono text-mono-sm text-tertiary tabular-nums"
-                      >
-                        {{ progressForChapter(item.primary.id) }}
-                      </span>
-                      <span
-                        v-else-if="isChapterRead(item.primary.id)"
-                        class="font-label text-label-sm text-on-surface-variant"
-                      >
-                        Read
-                      </span>
-
-                      <span
-                        v-if="item.primary.externalUrl"
-                        class="inline-flex items-center font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container"
-                      >
-                        External
-                      </span>
-                    </div>
-
-                    <span class="font-body text-body-sm text-on-surface-variant truncate">
-                      {{ item.primary.title ? `${item.primary.title} · ` : '' }}{{ item.primary.scanlationGroupName }}
-                    </span>
-                  </component>
-
-                  <div class="flex items-center gap-gutter-sm shrink-0">
-                    <!-- Multi-group toggle chip -->
-                    <button
-                      v-if="item.alternatives.length"
-                      type="button"
-                      class="inline-flex items-center font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-surface-container border border-surface-container text-on-surface-variant hover:bg-surface-container-high hover:border-surface-container-high active:scale-95 transition-all duration-state-change"
-                      @click="toggleAltGroups(item.chapterKey)"
-                    >
-                      {{ item.alternatives.length + 1 }} groups
-                    </button>
-
-                    <!-- Offline Cache Action -->
-                    <button
-                      v-if="!item.primary.externalUrl && item.primary.pages > 0"
-                      type="button"
-                      :aria-label="
-                        isChapterCached(item.primary.id)
-                          ? 'Cached offline'
-                          : 'Download chapter offline'
-                      "
-                      class="inline-flex items-center justify-center w-8 h-8 rounded-full active:scale-90 transition-all duration-state-change"
-                      :class="
-                        isChapterCached(item.primary.id)
-                          ? 'text-primary'
-                          : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
-                      "
-                      @click="handleDownloadChapter(item.primary)"
-                    >
-                      <KomaSpinner
-                        v-if="!isChapterCached(item.primary.id) && getJobForChapter(item.primary.id)"
-                        size="sm"
-                        class="text-primary"
-                      />
-                      <KomaIcon
-                        v-else
-                        :name="isChapterCached(item.primary.id) ? 'offline_pin' : 'download'"
-                        size-class="text-title-sm"
-                      />
-                    </button>
-
-                    <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-                      {{ formatRelativeTime(item.primary.publishAt) }}
-                    </span>
-                  </div>
+              <div class="p-gutter-md flex flex-col justify-between gap-gutter-sm min-w-0">
+                <div class="flex flex-col gap-gutter-xs">
+                  <h1 class="font-headline text-headline-md text-on-surface leading-tight">
+                    {{ manga.title }}
+                  </h1>
+                  <p class="font-body text-body-sm text-on-surface-variant line-clamp-1">
+                    {{ creatorLine }}
+                  </p>
                 </div>
 
-                <!-- Alternative Scanlation Groups Accordion -->
-                <KomaCollapse v-if="item.alternatives.length" :open="expandedGroupKeys.has(item.chapterKey)">
-                  <div
-                    class="bg-surface-container-low border-t border-outline-variant/60 px-gutter-md py-gutter-xs flex flex-col divide-y divide-outline-variant/60"
-                  >
-                    <NuxtLink
-                      v-for="alt in item.alternatives"
-                      :key="alt.id"
-                      :to="alt.externalUrl ? '#' : `/read/${alt.id}`"
-                      class="py-gutter-xs flex items-center justify-between gap-gutter-sm text-on-surface-variant hover:text-primary transition-colors duration-state-change"
-                      @click="alt.externalUrl ? openExternal(alt.externalUrl, $event) : setActiveReaderMangaId(mangaId)"
-                    >
-                      <span class="font-body text-body-sm truncate">
-                        {{ alt.scanlationGroupName }} · {{ alt.pages }}p
-                      </span>
-                      <span class="font-mono text-mono-sm tabular-nums shrink-0">
-                        {{ formatRelativeTime(alt.publishAt) }}
-                      </span>
-                    </NuxtLink>
-                  </div>
-                </KomaCollapse>
-              </div>
-            </template>
-          </div>
+                <div class="flex flex-wrap items-center gap-gutter-sm">
+                  <span class="font-mono text-mono-sm text-tertiary tabular-nums">
+                    {{ formatRating(manga.bayesianRating) }} ★
+                  </span>
+                  <span class="font-label text-label-sm text-on-surface-variant">
+                    {{ statusAndLangs }}
+                  </span>
+                </div>
 
-          <button
-            v-if="displayedTimeline.length > visibleLimit"
-            type="button"
-            class="self-center rounded-full bg-surface-container-low border border-outline-variant px-gutter-lg py-gutter-xs font-label text-label-sm text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-state-change"
-            @click="visibleLimit += 30"
-          >
-            Show more chapters ({{ displayedTimeline.length - visibleLimit }} remaining)
-          </button>
-        </section>
+                <NuxtLink
+                  v-if="primaryReadChapter"
+                  :to="`/read/${primaryReadChapter.id}`"
+                  class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-primary border border-primary text-on-primary px-gutter-md py-gutter-xs font-label text-label-lg hover:bg-primary-container hover:border-primary-container active:scale-95 transition-all duration-state-change"
+                  @click="setActiveReaderMangaId(mangaId)"
+                >
+                  <KomaIcon name="menu_book" size-class="text-body-md" />
+                  <span>{{ primaryCtaLabel }}</span>
+                </NuxtLink>
+                <a
+                  v-else-if="firstExternalChapter?.externalUrl"
+                  :href="firstExternalChapter.externalUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container px-gutter-md py-gutter-xs font-label text-label-lg hover:bg-surface-variant hover:border-surface-variant active:scale-95 transition-all duration-state-change"
+                >
+                  <span>Read External</span>
+                  <KomaIcon name="open_in_new" size-class="text-body-sm" />
+                </a>
+                <span
+                  v-else-if="loadingChapters"
+                  class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-surface-container border border-surface-container text-on-surface-variant px-gutter-md py-gutter-xs font-label text-label-sm"
+                >
+                  <KomaSpinner size="sm" class="text-primary" />
+                  <span>Loading chapters…</span>
+                </span>
+                <span
+                  v-else
+                  class="inline-flex items-center justify-center rounded-full bg-surface-container border border-surface-container text-on-surface-variant px-gutter-md py-gutter-xs font-label text-label-sm"
+                >
+                  No readable chapters yet
+                </span>
+              </div>
+            </div>
+
+            <!-- Synopsis -->
+            <div
+              v-if="manga.description"
+              class="rounded-lg bg-surface-container-low border border-outline-variant p-gutter-md flex flex-col gap-gutter-xs"
+            >
+              <p
+                class="font-body text-body-md text-on-surface-variant leading-relaxed"
+                :class="synopsisExpanded ? '' : 'line-clamp-3'"
+              >
+                {{ manga.description }}
+              </p>
+              <button
+                v-if="manga.description.length > 180"
+                type="button"
+                class="self-start font-label text-label-sm text-primary hover:underline"
+                @click="synopsisExpanded = !synopsisExpanded"
+              >
+                {{ synopsisExpanded ? 'Show less' : 'Read full synopsis' }}
+              </button>
+            </div>
+
+            <!-- Tags (Clickable to Search) -->
+            <div class="koma-chip-row items-center">
+              <KomaRatingBadge :rating="manga.contentRating" />
+              <NuxtLink
+                v-for="tag in manga.tags.slice(0, 10)"
+                :key="tag.id"
+                :to="{ path: '/search', query: { tag: tag.name } }"
+                class="inline-flex items-center font-label text-label-sm px-gutter-md py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change"
+              >
+                {{ tag.name }}
+              </NuxtLink>
+            </div>
+
+            <!-- Shelf Assignment Bar (smoothly opens once saved to Library) -->
+            <KomaCollapse :open="Boolean(libraryEntry)">
+              <div
+                v-if="libraryEntry"
+                class="rounded-lg bg-surface-container-low border border-outline-variant p-gutter-sm flex flex-col gap-gutter-xs"
+              >
+                <div class="flex items-center justify-between">
+                  <span class="font-label text-label-sm text-on-surface-variant">Assigned shelves</span>
+                  <button
+                    type="button"
+                    class="font-label text-label-sm text-error hover:underline active:scale-95 transition-transform duration-state-change"
+                    @click="removeFromLibrary(manga.id)"
+                  >
+                    Remove
+                  </button>
+                </div>
+                <div class="koma-chip-row">
+                  <KomaChip
+                    v-for="shelf in shelves"
+                    :key="shelf.id"
+                    interactive
+                    size="compact"
+                    :active="libraryEntry.shelfIds.includes(shelf.id)"
+                    :variant="libraryEntry.shelfIds.includes(shelf.id) ? 'primary' : 'default'"
+                    @click="toggleMangaShelf(manga.id, shelf.id)"
+                  >
+                    {{ shelf.name }}
+                  </KomaChip>
+                </div>
+              </div>
+            </KomaCollapse>
+          </section>
+
+          <!-- Chapter List with Group Deduplication & Gap Detection -->
+          <section aria-labelledby="chapters-heading" class="koma-split-main flex flex-col gap-gutter-sm">
+            <div class="flex items-baseline justify-between gap-gutter-sm flex-wrap">
+              <div class="flex items-center gap-gutter-sm">
+                <h2 id="chapters-heading" class="font-title text-title-md text-on-surface">
+                  {{ chapterLanguageName }} Chapters
+                </h2>
+                <KomaSpinner v-if="loadingChapters" size="sm" class="text-primary" />
+                <span v-else class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                  ({{ chapterCount }})
+                </span>
+              </div>
+
+              <div class="flex items-center gap-gutter-sm">
+                <button
+                  v-if="availableGroups.length > 1"
+                  type="button"
+                  class="font-label text-label-sm text-primary hover:underline truncate max-w-[180px] active:scale-95 transition-transform duration-state-change"
+                  @click="cyclePreferredGroup"
+                >
+                  Preferred: {{ preferredGroupName || 'Auto' }}
+                </button>
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1 rounded-full bg-surface-container-low border border-outline-variant px-gutter-sm py-0.5 font-label text-label-sm text-on-surface-variant hover:text-on-surface active:scale-95 transition-all duration-state-change"
+                  @click="reverseChapters = !reverseChapters"
+                >
+                  <KomaIcon
+                    name="swap_vert"
+                    size-class="text-body-sm transition-transform duration-surface-enter ease-spring"
+                    :class="reverseChapters ? 'rotate-180' : ''"
+                  />
+                  <span>{{ reverseChapters ? 'Oldest' : 'Newest' }}</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Language Filter Pills if multiple available -->
+            <div v-if="manga.availableLanguages.length > 1" class="koma-chip-row">
+              <KomaChip
+                v-for="lang in manga.availableLanguages.slice(0, 8)"
+                :key="lang"
+                interactive
+                size="compact"
+                :active="selectedLang === lang"
+                :variant="selectedLang === lang ? 'secondary' : 'default'"
+                @click="changeLanguage(lang)"
+              >
+                {{ formatLanguageCode(lang) }}
+              </KomaChip>
+            </div>
+
+            <!-- Chapter Skeleton -->
+            <div
+              v-if="loadingChapters"
+              class="flex flex-col divide-y divide-outline-variant border-y border-outline-variant"
+            >
+              <div class="py-gutter-sm px-gutter-xs flex items-center">
+                <KomaSpinner size="sm" label="Loading chapter list…" class="text-primary" />
+              </div>
+              <div
+                v-for="n in 5"
+                :key="n"
+                aria-hidden="true"
+                class="py-gutter-md px-gutter-xs flex items-center justify-between gap-gutter-md"
+              >
+                <div class="flex flex-col gap-gutter-xs flex-1">
+                  <div class="w-32 h-3.5 rounded-full bg-surface-container koma-shimmer" />
+                  <div class="w-44 h-2.5 rounded-full bg-surface-container-low koma-shimmer" />
+                </div>
+                <div class="w-10 h-3 rounded-full bg-surface-container koma-shimmer" />
+              </div>
+            </div>
+
+            <KomaEmptyState
+              v-else-if="!displayedTimeline.length"
+              icon="translate"
+              :title="`No ${chapterLanguageName} chapters found`"
+              description="Try selecting another available translation language above."
+            />
+
+            <div
+              v-else
+              class="flex flex-col divide-y divide-outline-variant border-y border-outline-variant"
+            >
+              <template v-for="(item, idx) in visibleTimeline" :key="item.kind === 'gap' ? `gap-${item.from}-${item.to}` : item.chapterKey">
+                <!-- Inline Chapter Gap Warning -->
+                <div
+                  v-if="item.kind === 'gap'"
+                  class="py-gutter-sm px-gutter-md bg-tertiary-container text-on-tertiary-container flex items-center gap-gutter-sm"
+                >
+                  <KomaIcon name="warning" size-class="text-title-sm shrink-0" />
+                  <span class="font-label text-label-sm">
+                    {{
+                      item.from === item.to
+                        ? `Missing Chapter ${item.from} in ${item.language}`
+                        : `Missing Chapters ${item.from}–${item.to} in ${item.language}`
+                    }}
+                  </span>
+                </div>
+
+                <!-- Chapter Row -->
+                <div
+                  v-else
+                  :style="idx < 10 ? { '--stagger-index': idx } : undefined"
+                  :class="idx < 10 ? 'stagger-item' : ''"
+                  class="flex flex-col"
+                >
+                  <div class="py-gutter-md px-gutter-xs flex items-center justify-between gap-gutter-sm hover:bg-surface-container-low transition-colors duration-state-change">
+                    <component
+                      :is="item.primary.externalUrl ? 'a' : NuxtLinkComponent"
+                      :to="item.primary.externalUrl ? undefined : `/read/${item.primary.id}`"
+                      :href="item.primary.externalUrl || undefined"
+                      :target="item.primary.externalUrl ? '_blank' : undefined"
+                      :rel="item.primary.externalUrl ? 'noopener noreferrer' : undefined"
+                      class="flex-1 flex flex-col gap-gutter-xs min-w-0"
+                      @click="!item.primary.externalUrl ? setActiveReaderMangaId(mangaId) : undefined"
+                    >
+                      <div class="flex flex-wrap items-center gap-gutter-sm">
+                        <span
+                          class="font-title text-title-sm"
+                          :class="isChapterRead(item.primary.id) ? 'text-on-surface-variant' : 'text-on-surface'"
+                        >
+                          {{ formatChapterLabel(item.primary.volume, item.primary.chapter) }}
+                        </span>
+
+                        <span
+                          v-if="progressForChapter(item.primary.id)"
+                          class="font-mono text-mono-sm text-tertiary tabular-nums"
+                        >
+                          {{ progressForChapter(item.primary.id) }}
+                        </span>
+                        <span
+                          v-else-if="isChapterRead(item.primary.id)"
+                          class="font-label text-label-sm text-on-surface-variant"
+                        >
+                          Read
+                        </span>
+
+                        <span
+                          v-if="item.primary.externalUrl"
+                          class="inline-flex items-center font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container"
+                        >
+                          External
+                        </span>
+                      </div>
+
+                      <span class="font-body text-body-sm text-on-surface-variant truncate">
+                        {{ item.primary.title ? `${item.primary.title} · ` : '' }}{{ item.primary.scanlationGroupName }}
+                      </span>
+                    </component>
+
+                    <div class="flex items-center gap-gutter-sm shrink-0">
+                      <!-- Multi-group toggle chip -->
+                      <button
+                        v-if="item.alternatives.length"
+                        type="button"
+                        class="inline-flex items-center font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-surface-container border border-surface-container text-on-surface-variant hover:bg-surface-container-high hover:border-surface-container-high active:scale-95 transition-all duration-state-change"
+                        @click="toggleAltGroups(item.chapterKey)"
+                      >
+                        {{ item.alternatives.length + 1 }} groups
+                      </button>
+
+                      <!-- Offline Cache Action -->
+                      <button
+                        v-if="!item.primary.externalUrl && item.primary.pages > 0"
+                        type="button"
+                        :aria-label="
+                          isChapterCached(item.primary.id)
+                            ? 'Cached offline'
+                            : 'Download chapter offline'
+                        "
+                        class="inline-flex items-center justify-center w-8 h-8 rounded-full active:scale-90 transition-all duration-state-change"
+                        :class="
+                          isChapterCached(item.primary.id)
+                            ? 'text-primary'
+                            : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
+                        "
+                        @click="handleDownloadChapter(item.primary)"
+                      >
+                        <KomaSpinner
+                          v-if="!isChapterCached(item.primary.id) && getJobForChapter(item.primary.id)"
+                          size="sm"
+                          class="text-primary"
+                        />
+                        <KomaIcon
+                          v-else
+                          :name="isChapterCached(item.primary.id) ? 'offline_pin' : 'download'"
+                          size-class="text-title-sm"
+                        />
+                      </button>
+
+                      <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                        {{ formatRelativeTime(item.primary.publishAt) }}
+                      </span>
+                    </div>
+                  </div>
+
+                  <!-- Alternative Scanlation Groups Accordion -->
+                  <KomaCollapse v-if="item.alternatives.length" :open="expandedGroupKeys.has(item.chapterKey)">
+                    <div
+                      class="bg-surface-container-low border-t border-outline-variant/60 px-gutter-md py-gutter-xs flex flex-col divide-y divide-outline-variant/60"
+                    >
+                      <NuxtLink
+                        v-for="alt in item.alternatives"
+                        :key="alt.id"
+                        :to="alt.externalUrl ? '#' : `/read/${alt.id}`"
+                        class="py-gutter-xs flex items-center justify-between gap-gutter-sm text-on-surface-variant hover:text-primary transition-colors duration-state-change"
+                        @click="alt.externalUrl ? openExternal(alt.externalUrl, $event) : setActiveReaderMangaId(mangaId)"
+                      >
+                        <span class="font-body text-body-sm truncate">
+                          {{ alt.scanlationGroupName }} · {{ alt.pages }}p
+                        </span>
+                        <span class="font-mono text-mono-sm tabular-nums shrink-0">
+                          {{ formatRelativeTime(alt.publishAt) }}
+                        </span>
+                      </NuxtLink>
+                    </div>
+                  </KomaCollapse>
+                </div>
+              </template>
+            </div>
+
+            <button
+              v-if="displayedTimeline.length > visibleLimit"
+              type="button"
+              class="self-center rounded-full bg-surface-container-low border border-outline-variant px-gutter-lg py-gutter-xs font-label text-label-sm text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-state-change"
+              @click="visibleLimit += 30"
+            >
+              Show more chapters ({{ displayedTimeline.length - visibleLimit }} remaining)
+            </button>
+          </section>
+        </div>
 
         <!-- Similar Manga Rail -->
         <section v-if="similarManga.length" aria-labelledby="similar-heading" class="flex flex-col gap-gutter-sm">
           <h2 id="similar-heading" class="font-title text-title-md text-on-surface">Similar Manga</h2>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-gutter-md items-stretch">
+          <div class="koma-similar-grid">
             <NuxtLink
               v-for="(sim, idx) in similarManga"
               :key="sim.id"
