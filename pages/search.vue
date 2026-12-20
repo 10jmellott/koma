@@ -44,173 +44,38 @@
           </button>
         </div>
 
-        <!-- Collapsible Tag Matrix (Filters) -->
-        <div class="rounded-lg bg-surface-container-low border border-outline-variant overflow-hidden">
-          <div class="flex items-center justify-between gap-gutter-sm px-gutter-md py-gutter-sm">
-            <button
-              type="button"
-              :aria-expanded="tagsExpanded"
-              aria-controls="filters-body"
-              class="flex-1 flex items-center gap-gutter-sm text-left min-w-0"
-              @click="tagsExpanded = !tagsExpanded"
-            >
-              <span class="font-label text-label-lg text-on-surface">Filters</span>
-              <span class="font-mono text-mono-sm text-primary tabular-nums truncate">
-                {{ activeTagCount }} active · {{ includedTagsMode }}
-              </span>
-            </button>
-
-            <div class="flex items-center gap-gutter-xs shrink-0">
-              <button
-                type="button"
-                class="rounded-full bg-surface-container-lowest border border-outline-variant px-gutter-sm py-0.5 font-mono text-mono-sm text-on-surface-variant hover:text-on-surface transition-colors duration-state-change"
-                @click="includedTagsMode = includedTagsMode === 'AND' ? 'OR' : 'AND'"
-              >
-                {{ includedTagsMode }}
-              </button>
-              <button
-                type="button"
-                aria-label="Toggle tag list"
-                class="inline-flex items-center justify-center text-on-surface-variant"
-                @click="tagsExpanded = !tagsExpanded"
-              >
-                <KomaIcon
-                  name="expand_more"
-                  size-class="text-title-md transition-transform duration-surface-enter ease-surface-enter"
-                  :class="tagsExpanded ? 'rotate-180' : ''"
-                />
-              </button>
-            </div>
-          </div>
-
-          <Transition name="collapse">
-            <div
-              v-if="tagsExpanded"
-              id="filters-body"
-              class="px-gutter-md pb-gutter-md pt-gutter-sm border-t border-outline-variant flex flex-col gap-gutter-md"
-            >
-              <div class="flex items-center justify-between gap-gutter-sm flex-wrap">
-                <span class="font-body text-body-sm text-on-surface-variant">
-                  Tap once to include (+), twice to exclude (−), again to clear.
-                </span>
-                <button
-                  v-if="settings.preferredTagNames.length"
-                  type="button"
-                  class="font-label text-label-sm text-primary hover:underline shrink-0"
-                  @click="applyPreferredTags"
-                >
-                  Apply preferred ({{ settings.preferredTagNames.length }})
-                </button>
-              </div>
-
-              <div v-if="loadingTags && !allTags.length" class="flex items-center py-gutter-xs">
-                <KomaSpinner size="sm" label="Loading tags…" class="text-primary" />
-              </div>
-
-              <!-- All Genres -->
-              <div class="flex flex-col gap-gutter-xs">
-                <div class="flex items-baseline justify-between">
-                  <span class="font-label text-label-sm text-on-surface">Genres</span>
-                  <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-                    {{ genreTags.length }}
-                  </span>
-                </div>
-                <div class="flex flex-wrap gap-1.5">
-                  <button
-                    v-for="tag in genreTags"
-                    :key="tag.id"
-                    type="button"
-                    class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change active:scale-95"
-                    :class="tagChipClass(tag.id)"
-                    @click="cycleTag(tag.id)"
-                  >
-                    <span>{{ tagChipPrefix(tag.id) }}{{ tag.name }}</span>
-                  </button>
-                </div>
-              </div>
-
-              <!-- All Formats -->
-              <div class="flex flex-col gap-gutter-xs border-t border-outline-variant pt-gutter-sm">
-                <div class="flex items-baseline justify-between">
-                  <span class="font-label text-label-sm text-on-surface">Formats</span>
-                  <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-                    {{ formatTags.length }}
-                  </span>
-                </div>
-                <div class="flex flex-wrap gap-1.5">
-                  <button
-                    v-for="tag in formatTags"
-                    :key="tag.id"
-                    type="button"
-                    class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change active:scale-95"
-                    :class="tagChipClass(tag.id)"
-                    @click="cycleTag(tag.id)"
-                  >
-                    <span>{{ tagChipPrefix(tag.id) }}{{ tag.name }}</span>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Themes & Content (Expandable) -->
-              <div
-                v-if="otherTags.length"
-                class="flex flex-col gap-gutter-xs border-t border-outline-variant pt-gutter-sm"
-              >
-                <button
-                  type="button"
-                  class="flex items-center justify-between text-left"
-                  @click="showThemes = !showThemes"
-                >
-                  <span class="font-label text-label-sm text-on-surface-variant hover:text-on-surface">
-                    {{ showThemes ? 'Hide themes & content' : `Show themes & content (${otherTags.length})` }}
-                  </span>
-                  <KomaIcon
-                    name="expand_more"
-                    size-class="text-title-sm text-on-surface-variant transition-transform duration-surface-enter"
-                    :class="showThemes ? 'rotate-180' : ''"
-                  />
-                </button>
-                <div v-if="showThemes" class="pt-gutter-xs flex flex-wrap gap-1.5">
-                  <button
-                    v-for="tag in otherTags"
-                    :key="tag.id"
-                    type="button"
-                    class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change active:scale-95"
-                    :class="tagChipClass(tag.id)"
-                    @click="cycleTag(tag.id)"
-                  >
-                    <span>{{ tagChipPrefix(tag.id) }}{{ tag.name }}</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </Transition>
-        </div>
-
-        <!-- Filter Options Panel -->
+        <!-- Filter Options Panel (starts collapsed; embeds Filters / Tags as a section) -->
         <div
           aria-labelledby="filter-options-heading"
-          class="rounded-lg bg-surface-container-lowest border border-outline-variant p-gutter-md flex flex-col gap-gutter-md"
+          class="rounded-lg bg-surface-container-lowest border border-outline-variant px-gutter-md py-gutter-sm flex flex-col"
         >
-          <div class="flex items-center justify-between border-b border-outline-variant pb-gutter-sm">
+          <div
+            class="flex items-center justify-between gap-gutter-sm"
+            :class="optionsExpanded ? 'border-b border-outline-variant pb-gutter-sm' : ''"
+          >
             <button
               type="button"
-              class="flex items-center gap-gutter-xs"
+              :aria-expanded="optionsExpanded"
+              aria-controls="filter-options-body"
+              class="flex-1 flex items-center gap-gutter-xs text-left min-w-0"
               @click="optionsExpanded = !optionsExpanded"
             >
-              <KomaIcon name="tune" size-class="text-title-sm text-on-surface" />
-              <h2 id="filter-options-heading" class="font-title text-title-sm text-on-surface">
+              <KomaIcon name="tune" size-class="text-title-sm text-on-surface shrink-0" />
+              <h2 id="filter-options-heading" class="font-title text-title-sm text-on-surface shrink-0">
                 Filter Options
               </h2>
+              <span class="font-mono text-mono-sm text-primary tabular-nums truncate ml-1">
+                {{ activeFilterCount }} active
+              </span>
               <KomaIcon
                 name="expand_more"
-                size-class="text-title-sm text-on-surface-variant transition-transform duration-surface-enter"
+                size-class="text-title-sm text-on-surface-variant transition-transform duration-surface-enter shrink-0"
                 :class="optionsExpanded ? 'rotate-180' : ''"
               />
             </button>
             <button
               type="button"
-              class="font-label text-label-sm text-primary hover:underline"
+              class="font-label text-label-sm text-primary hover:underline shrink-0"
               @click="resetAllFilters"
             >
               Reset all
@@ -218,7 +83,11 @@
           </div>
 
           <Transition name="collapse">
-            <div v-if="optionsExpanded" class="flex flex-col gap-gutter-md">
+            <div
+              v-if="optionsExpanded"
+              id="filter-options-body"
+              class="pt-gutter-md pb-gutter-xs flex flex-col gap-gutter-md"
+            >
               <!-- Sort By -->
               <div class="flex flex-col gap-gutter-xs">
                 <span class="font-label text-label-sm text-on-surface-variant">Sort by</span>
@@ -286,6 +155,149 @@
                     {{ opt.label }}
                   </KomaChip>
                 </div>
+              </div>
+
+              <!-- Embedded Filters (Genres, Formats, Themes & Content) -->
+              <div class="pt-gutter-sm border-t border-outline-variant flex flex-col gap-gutter-sm">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <button
+                    type="button"
+                    :aria-expanded="tagsExpanded"
+                    aria-controls="filters-body"
+                    class="flex-1 flex items-center gap-gutter-sm text-left min-w-0"
+                    @click="tagsExpanded = !tagsExpanded"
+                  >
+                    <span class="font-label text-label-sm text-on-surface-variant">Filters</span>
+                    <span class="font-mono text-mono-sm text-primary tabular-nums truncate">
+                      {{ activeTagCount }} active · {{ includedTagsMode }}
+                    </span>
+                  </button>
+
+                  <div class="flex items-center gap-gutter-xs shrink-0">
+                    <button
+                      type="button"
+                      class="rounded-full bg-surface-container-low border border-outline-variant px-gutter-sm py-0.5 font-mono text-mono-sm text-on-surface-variant hover:text-on-surface transition-colors duration-state-change"
+                      @click="includedTagsMode = includedTagsMode === 'AND' ? 'OR' : 'AND'"
+                    >
+                      {{ includedTagsMode }}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Toggle tag filters"
+                      class="inline-flex items-center justify-center text-on-surface-variant"
+                      @click="tagsExpanded = !tagsExpanded"
+                    >
+                      <KomaIcon
+                        name="expand_more"
+                        size-class="text-title-md transition-transform duration-surface-enter ease-surface-enter"
+                        :class="tagsExpanded ? 'rotate-180' : ''"
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                <Transition name="collapse">
+                  <div
+                    v-if="tagsExpanded"
+                    id="filters-body"
+                    class="pt-gutter-xs flex flex-col gap-gutter-md"
+                  >
+                    <div class="flex items-center justify-between gap-gutter-sm flex-wrap">
+                      <span class="font-body text-body-sm text-on-surface-variant">
+                        Tap once to include (+), twice to exclude (−), again to clear.
+                      </span>
+                      <button
+                        v-if="settings.preferredTagNames.length"
+                        type="button"
+                        class="font-label text-label-sm text-primary hover:underline shrink-0"
+                        @click="applyPreferredTags"
+                      >
+                        Apply preferred ({{ settings.preferredTagNames.length }})
+                      </button>
+                    </div>
+
+                    <div v-if="loadingTags && !allTags.length" class="flex items-center py-gutter-xs">
+                      <KomaSpinner size="sm" label="Loading tags…" class="text-primary" />
+                    </div>
+
+                    <!-- All Genres -->
+                    <div class="flex flex-col gap-gutter-xs">
+                      <div class="flex items-baseline justify-between">
+                        <span class="font-label text-label-sm text-on-surface">Genres</span>
+                        <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                          {{ genreTags.length }}
+                        </span>
+                      </div>
+                      <div class="flex flex-wrap gap-1.5">
+                        <button
+                          v-for="tag in genreTags"
+                          :key="tag.id"
+                          type="button"
+                          class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change active:scale-95"
+                          :class="tagChipClass(tag.id)"
+                          @click="cycleTag(tag.id)"
+                        >
+                          <span>{{ tagChipPrefix(tag.id) }}{{ tag.name }}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- All Formats -->
+                    <div class="flex flex-col gap-gutter-xs border-t border-outline-variant pt-gutter-sm">
+                      <div class="flex items-baseline justify-between">
+                        <span class="font-label text-label-sm text-on-surface">Formats</span>
+                        <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                          {{ formatTags.length }}
+                        </span>
+                      </div>
+                      <div class="flex flex-wrap gap-1.5">
+                        <button
+                          v-for="tag in formatTags"
+                          :key="tag.id"
+                          type="button"
+                          class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change active:scale-95"
+                          :class="tagChipClass(tag.id)"
+                          @click="cycleTag(tag.id)"
+                        >
+                          <span>{{ tagChipPrefix(tag.id) }}{{ tag.name }}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <!-- Themes & Content (Expandable) -->
+                    <div
+                      v-if="otherTags.length"
+                      class="flex flex-col gap-gutter-xs border-t border-outline-variant pt-gutter-sm"
+                    >
+                      <button
+                        type="button"
+                        class="flex items-center justify-between text-left"
+                        @click="showThemes = !showThemes"
+                      >
+                        <span class="font-label text-label-sm text-on-surface-variant hover:text-on-surface">
+                          {{ showThemes ? 'Hide themes & content' : `Show themes & content (${otherTags.length})` }}
+                        </span>
+                        <KomaIcon
+                          name="expand_more"
+                          size-class="text-title-sm text-on-surface-variant transition-transform duration-surface-enter"
+                          :class="showThemes ? 'rotate-180' : ''"
+                        />
+                      </button>
+                      <div v-if="showThemes" class="pt-gutter-xs flex flex-wrap gap-1.5">
+                        <button
+                          v-for="tag in otherTags"
+                          :key="tag.id"
+                          type="button"
+                          class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change active:scale-95"
+                          :class="tagChipClass(tag.id)"
+                          @click="cycleTag(tag.id)"
+                        >
+                          <span>{{ tagChipPrefix(tag.id) }}{{ tag.name }}</span>
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                </Transition>
               </div>
 
               <!-- Toggles & Apply -->
@@ -440,7 +452,7 @@ interface SearchPageState {
 const searchState = useState<SearchPageState>('koma:searchPageState', () => ({
   query: '',
   tagsExpanded: false,
-  optionsExpanded: true,
+  optionsExpanded: false,
   showThemes: false,
   sortBy: settings.value.defaultSort,
   selectedRatings: [...settings.value.contentRatings],
@@ -765,6 +777,7 @@ onMounted(async () => {
     if (found) {
       includedTagIds.value = [found.id]
       excludedTagIds.value = excludedTagIds.value.filter((id) => id !== found.id)
+      optionsExpanded.value = true
       tagsExpanded.value = true
       needsFreshSearch = true
     }
