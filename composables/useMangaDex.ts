@@ -31,6 +31,20 @@ interface CacheEntry<T> {
 const responseCache = new Map<string, CacheEntry<any>>()
 const DEFAULT_TTL_MS = 2 * 60 * 1000 // 2 minutes
 
+if (import.meta.client && typeof window !== 'undefined') {
+  window.addEventListener('koma:cache-cleared', (event: Event) => {
+    const detail = (event as CustomEvent<{ type?: string }>).detail
+    if (!detail?.type || detail.type === 'chapters' || detail.type === 'all') {
+      responseCache.clear()
+    }
+  })
+}
+
+interface DeviceJsonCache {
+  getCachedJson<T>(key: string): Promise<T | null>
+  setCachedJson(key: string, data: unknown): Promise<void>
+}
+
 function getCached<T>(key: string): T | null {
   const hit = responseCache.get(key)
   if (!hit) return null
@@ -45,13 +59,28 @@ function setCached<T>(key: string, value: T, ttlMs = DEFAULT_TTL_MS) {
   responseCache.set(key, { value, expiresAt: Date.now() + ttlMs })
 }
 
-async function apiGet<T>(path: string, params?: URLSearchParams, ttlMs = DEFAULT_TTL_MS): Promise<T> {
+async function apiGet<T>(
+  path: string,
+  params?: URLSearchParams,
+  ttlMs = DEFAULT_TTL_MS,
+  deviceCache?: DeviceJsonCache,
+): Promise<T> {
   const query = params && params.toString() ? `?${params.toString()}` : ''
   const url = `${API_BASE}${path}${query}`
 
   if (ttlMs > 0) {
     const cached = getCached<T>(url)
     if (cached) return cached
+  }
+
+  if (deviceCache) {
+    const persisted = await deviceCache.getCachedJson<T>(url)
+    if (persisted !== null) {
+      if (ttlMs > 0) {
+        setCached(url, persisted, ttlMs)
+      }
+      return persisted
+    }
   }
 
   const res = await fetchWithProxy(url, {
@@ -63,6 +92,9 @@ async function apiGet<T>(path: string, params?: URLSearchParams, ttlMs = DEFAULT
   const data = (await res.json()) as T
   if (ttlMs > 0) {
     setCached(url, data, ttlMs)
+  }
+  if (deviceCache) {
+    await deviceCache.setCachedJson(url, data)
   }
   return data
 }
@@ -263,13 +295,24 @@ export interface SearchMangaParams {
 }
 
 export function useMangaDex() {
-  async function fetchStatistics(mangaIds: string[]): Promise<Record<string, MangaStatisticsItem>> {
+  const { getCachedJson, setCachedJson } = useDeviceCache()
+  const chaptersDeviceCache: DeviceJsonCache = { getCachedJson, setCachedJson }
+
+  async function fetchStatistics(
+    mangaIds: string[],
+    persistToDeviceCache = false,
+  ): Promise<Record<string, MangaStatisticsItem>> {
     if (!mangaIds.length) return {}
     const unique = Array.from(new Set(mangaIds)).slice(0, 100)
     const params = new URLSearchParams()
     unique.forEach((id) => params.append('manga[]', id))
     try {
-      const res = await apiGet<MangaStatisticsResponse>('/statistics/manga', params, 5 * 60 * 1000)
+      const res = await apiGet<MangaStatisticsResponse>(
+        '/statistics/manga',
+        params,
+        5 * 60 * 1000,
+        persistToDeviceCache ? chaptersDeviceCache : undefined,
+      )
       return res.statistics || {}
     } catch {
       return {}
@@ -425,8 +468,8 @@ export function useMangaDex() {
     params.append('includes[]', 'author')
     params.append('includes[]', 'artist')
     const [res, stats] = await Promise.all([
-      apiGet<MangaResponse>(`/manga/${id}`, params, 5 * 60 * 1000),
-      fetchStatistics([id]),
+      apiGet<MangaResponse>(`/manga/${id}`, params, 5 * 60 * 1000, chaptersDeviceCache),
+      fetchStatistics([id], true),
     ])
     return normalizeManga(res.data, stats[id])
   }
@@ -439,6 +482,7 @@ export function useMangaDex() {
       offset?: number
       orderDir?: 'asc' | 'desc'
       contentRatings?: ContentRating[]
+      skipDeviceCache?: boolean
     },
   ): Promise<{ chapters: NormalizedChapter[]; total: number }> {
     const params = new URLSearchParams()
@@ -454,7 +498,12 @@ export function useMangaDex() {
       : ['safe', 'suggestive', 'erotica', 'pornographic']
     ratings.forEach((r) => params.append('contentRating[]', r))
 
-    const res = await apiGet<ChapterListResponse>(`/manga/${mangaId}/feed`, params, 60 * 1000)
+    const res = await apiGet<ChapterListResponse>(
+      `/manga/${mangaId}/feed`,
+      params,
+      60 * 1000,
+      opts?.skipDeviceCache ? undefined : chaptersDeviceCache,
+    )
     const chapters = res.data.map((ch) => ({
       ...normalizeChapter(ch),
       mangaId,
@@ -492,6 +541,7 @@ export function useMangaDex() {
             limit: 4,
             orderDir: 'desc',
             contentRatings: ratings,
+            skipDeviceCache: true,
           }),
         ),
       )
@@ -549,7 +599,12 @@ export function useMangaDex() {
     const params = new URLSearchParams()
     params.append('includes[]', 'manga')
     params.append('includes[]', 'scanlation_group')
-    const res = await apiGet<ChapterResponse>(`/chapter/${chapterId}`, params, 5 * 60 * 1000)
+    const res = await apiGet<ChapterResponse>(
+      `/chapter/${chapterId}`,
+      params,
+      5 * 60 * 1000,
+      chaptersDeviceCache,
+    )
     return normalizeChapter(res.data)
   }
 
@@ -559,7 +614,7 @@ export function useMangaDex() {
     pages: string[]
     dataSaverPages: string[]
   }> {
-    // At-home URLs expire after 15 minutes; keep cache TTL short (5 min)
+    // At-home URLs expire after 15 minutes; keep cache TTL short (5 min, in-memory only)
     const res = await apiGet<AtHomeResponse>(`/at-home/server/${chapterId}`, undefined, 5 * 60 * 1000)
     return {
       baseUrl: res.baseUrl,

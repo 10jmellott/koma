@@ -15,10 +15,17 @@
     <main class="px-page-margin pt-gutter-md flex flex-col gap-gutter-xl">
       <!-- Continue Reading Dual Rail -->
       <section aria-labelledby="rail-heading" class="flex flex-col gap-gutter-sm">
-        <div class="flex items-baseline justify-between gap-gutter-sm">
-          <h2 id="rail-heading" class="font-title text-title-md text-on-surface">
-            {{ continueReadingList.length ? 'Pick up where you left off' : 'Featured on the desk' }}
-          </h2>
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm min-w-0">
+            <h2 id="rail-heading" class="font-title text-title-md text-on-surface">
+              {{ continueReadingList.length ? 'Pick up where you left off' : 'Featured on the desk' }}
+            </h2>
+            <KomaSpinner
+              v-if="loading && !continueReadingList.length && !featuredPicks.length"
+              size="sm"
+              class="text-primary"
+            />
+          </div>
           <NuxtLink
             to="/library"
             class="font-label text-label-sm text-primary hover:underline shrink-0"
@@ -103,7 +110,9 @@
             aria-hidden="true"
             class="rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden animate-pulse"
           >
-            <div class="w-full aspect-[4/3] bg-surface-container border-b border-outline-variant" />
+            <div class="w-full aspect-[4/3] bg-surface-container border-b border-outline-variant flex items-center justify-center">
+              <KomaSpinner size="sm" class="text-on-surface-variant/60" />
+            </div>
             <div class="p-gutter-sm flex flex-col gap-gutter-sm">
               <div class="w-3/4 h-3.5 rounded-full bg-surface-container" />
               <div class="w-1/2 h-2.5 rounded-full bg-surface-container-low" />
@@ -129,6 +138,9 @@
         >
           <!-- Loading State -->
           <template v-if="loading">
+            <div class="flex items-center px-gutter-xs py-gutter-xs">
+              <KomaSpinner size="sm" label="Loading feed…" class="text-primary" />
+            </div>
             <KomaSkeletonRow v-for="n in 5" :key="n" />
           </template>
 
@@ -142,7 +154,7 @@
             <template #action>
               <button
                 type="button"
-                class="rounded-full bg-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container active:scale-95 transition-all duration-state-change"
+                class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container active:scale-95 transition-all duration-state-change"
                 @click="loadFeed"
               >
                 Retry
@@ -160,7 +172,7 @@
             <template #action>
               <NuxtLink
                 to="/settings"
-                class="rounded-full bg-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container transition-colors duration-state-change"
+                class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container transition-colors duration-state-change"
               >
                 Open Settings
               </NuxtLink>

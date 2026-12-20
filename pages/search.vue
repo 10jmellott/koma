@@ -5,14 +5,11 @@
         <button
           type="button"
           :disabled="loadingRandom"
-          class="inline-flex items-center gap-gutter-xs rounded-full bg-secondary-container text-on-secondary-container px-gutter-md py-gutter-xs font-label text-label-sm hover:bg-surface-variant active:scale-95 transition-all duration-state-change ease-state-change disabled:opacity-60"
+          class="inline-flex items-center gap-gutter-xs rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container px-gutter-md py-gutter-xs font-label text-label-sm hover:bg-surface-variant hover:border-surface-variant active:scale-95 transition-all duration-state-change ease-state-change disabled:opacity-60"
           @click="handleSurpriseMe"
         >
-          <KomaIcon
-            :name="loadingRandom ? 'progress_activity' : 'shuffle'"
-            size-class="text-body-sm"
-            :class="loadingRandom ? 'animate-spin' : ''"
-          />
+          <KomaSpinner v-if="loadingRandom" size="sm" />
+          <KomaIcon v-else name="shuffle" size-class="text-body-sm" />
           <span>{{ loadingRandom ? 'Picking…' : 'Surprise Me' }}</span>
         </button>
       </template>
@@ -104,6 +101,10 @@
                 >
                   Apply preferred ({{ settings.preferredTagNames.length }})
                 </button>
+              </div>
+
+              <div v-if="loadingTags && !allTags.length" class="flex items-center py-gutter-xs">
+                <KomaSpinner size="sm" label="Loading tags…" class="text-primary" />
               </div>
 
               <!-- All Genres -->
@@ -297,10 +298,12 @@
                 </div>
                 <button
                   type="button"
-                  class="rounded-full bg-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container active:scale-95 transition-all duration-state-change shrink-0"
+                  :disabled="loading"
+                  class="inline-flex items-center gap-gutter-xs rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container active:scale-95 transition-all duration-state-change shrink-0 disabled:opacity-75"
                   @click="runSearch(1)"
                 >
-                  Apply ({{ activeFilterCount }})
+                  <KomaSpinner v-if="loading" size="sm" />
+                  <span>Apply ({{ activeFilterCount }})</span>
                 </button>
               </div>
             </div>
@@ -310,11 +313,14 @@
 
       <!-- Filtered Results -->
       <section aria-labelledby="results-heading" class="flex flex-col gap-gutter-sm">
-        <div class="flex items-baseline justify-between">
+        <div class="flex items-center justify-between gap-gutter-sm">
           <h2 id="results-heading" class="font-title text-title-md text-on-surface">Matches</h2>
-          <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-            {{ matchesCountLabel }}
-          </span>
+          <div class="flex items-center gap-gutter-xs">
+            <KomaSpinner v-if="loading" size="sm" class="text-primary" />
+            <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+              {{ matchesCountLabel }}
+            </span>
+          </div>
         </div>
 
         <div class="flex flex-col gap-gutter-sm">
@@ -331,7 +337,7 @@
             <template #action>
               <button
                 type="button"
-                class="rounded-full bg-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container"
+                class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container"
                 @click="runSearch(page)"
               >
                 Retry search
@@ -348,7 +354,7 @@
             <template #action>
               <button
                 type="button"
-                class="rounded-full bg-secondary-container text-on-secondary-container px-gutter-lg py-gutter-xs font-label text-label-sm"
+                class="rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-surface-variant hover:border-surface-variant"
                 @click="resetAllFilters"
               >
                 Reset filters
@@ -453,6 +459,7 @@ const excludedTagIds = ref<string[]>([])
 const includedTagsMode = ref<'AND' | 'OR'>('AND')
 
 const allTags = ref<Array<{ id: string; name: string; group: string }>>([])
+const loadingTags = ref(true)
 const showThemes = ref(false)
 const results = ref<NormalizedManga[]>([])
 const total = ref(0)
@@ -538,10 +545,10 @@ function tagChipPrefix(id: string): string {
 
 function tagChipClass(id: string): string {
   if (includedTagIds.value.includes(id)) {
-    return 'bg-primary text-on-primary'
+    return 'bg-primary border border-primary text-on-primary'
   }
   if (excludedTagIds.value.includes(id)) {
-    return 'bg-error-container text-on-error-container'
+    return 'bg-error-container border border-error-container text-on-error-container'
   }
   return 'bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container'
 }
@@ -658,6 +665,8 @@ onMounted(async () => {
     }
   } catch {
     // Tags are optional if API temporarily blips
+  } finally {
+    loadingTags.value = false
   }
 
   await runSearch(1)

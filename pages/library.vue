@@ -82,7 +82,7 @@
               <button
                 type="submit"
                 :disabled="!newShelfName.trim()"
-                class="rounded-full bg-primary text-on-primary px-gutter-md py-gutter-xs font-label text-label-sm disabled:opacity-40"
+                class="rounded-full bg-primary border border-primary text-on-primary px-gutter-md py-gutter-xs font-label text-label-sm disabled:opacity-40"
               >
                 Create
               </button>
@@ -105,7 +105,7 @@
             <template #action>
               <NuxtLink
                 to="/search"
-                class="rounded-full bg-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container transition-colors duration-state-change"
+                class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container transition-colors duration-state-change"
               >
                 Browse catalog
               </NuxtLink>
@@ -128,11 +128,11 @@
             >
               <template #right>
                 <span
-                  class="font-mono text-mono-sm px-gutter-sm py-0.5 rounded-full tabular-nums"
+                  class="inline-flex items-center font-mono text-mono-sm px-gutter-sm py-0.5 rounded-full tabular-nums"
                   :class="
                     entry.status === 'reading'
-                      ? 'bg-primary text-on-primary'
-                      : 'bg-surface-container text-on-surface-variant'
+                      ? 'bg-primary border border-primary text-on-primary'
+                      : 'bg-surface-container border border-surface-container text-on-surface-variant'
                   "
                 >
                   {{ statusShortBadge(entry.status) }}
@@ -169,6 +169,9 @@
 
         <template v-if="loadingUpdates">
           <div class="flex flex-col gap-gutter-sm">
+            <div class="flex items-center px-gutter-xs py-gutter-xs">
+              <KomaSpinner size="sm" label="Fetching latest updates…" class="text-primary" />
+            </div>
             <KomaSkeletonRow v-for="n in 4" :key="n" />
           </div>
         </template>
@@ -182,7 +185,7 @@
           <template #action>
             <button
               type="button"
-              class="rounded-full bg-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm"
+              class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container"
               @click="loadUpdates"
             >
               Retry
@@ -227,7 +230,7 @@
                       <KomaRatingBadge v-if="ch.mangaContentRating" :rating="ch.mangaContentRating" />
                       <span
                         v-if="ch.externalUrl"
-                        class="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-secondary-container text-on-secondary-container"
+                        class="inline-flex items-center font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container"
                       >
                         External
                       </span>

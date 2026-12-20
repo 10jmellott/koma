@@ -14,8 +14,8 @@
           class="inline-flex items-center gap-gutter-xs rounded-full px-gutter-md py-gutter-xs font-label text-label-sm active:scale-95 transition-all duration-state-change shrink-0"
           :class="
             libraryEntry
-              ? 'bg-secondary-container text-on-secondary-container hover:bg-surface-variant'
-              : 'bg-primary text-on-primary hover:bg-primary-container'
+              ? 'bg-secondary-container border border-secondary-container text-on-secondary-container hover:bg-surface-variant hover:border-surface-variant'
+              : 'bg-primary border border-primary text-on-primary hover:bg-primary-container hover:border-primary-container'
           "
           @click="handleStatusCycle"
         >
@@ -28,8 +28,13 @@
     <main class="px-page-margin pt-gutter-md flex flex-col gap-gutter-xl">
       <!-- Loading Skeleton -->
       <template v-if="loadingManga">
+        <div class="flex items-center px-gutter-xs">
+          <KomaSpinner size="sm" label="Loading series details…" class="text-primary" />
+        </div>
         <div class="rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden grid grid-cols-[120px_1fr] animate-pulse">
-          <div class="min-h-[176px] bg-surface-container border-r border-outline-variant" />
+          <div class="min-h-[176px] bg-surface-container border-r border-outline-variant flex items-center justify-center">
+            <KomaSpinner size="md" class="text-on-surface-variant/60" />
+          </div>
           <div class="p-gutter-md flex flex-col justify-between gap-gutter-sm">
             <div class="flex flex-col gap-gutter-xs">
               <div class="w-4/5 h-5 rounded-full bg-surface-container" />
@@ -54,7 +59,7 @@
         <template #action>
           <button
             type="button"
-            class="rounded-full bg-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm"
+            class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container"
             @click="loadAll"
           >
             Try again
@@ -95,7 +100,7 @@
               <NuxtLink
                 v-if="primaryReadChapter"
                 :to="`/read/${primaryReadChapter.id}`"
-                class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-primary text-on-primary px-gutter-md py-gutter-xs font-label text-label-lg hover:bg-primary-container active:scale-95 transition-all duration-state-change"
+                class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-primary border border-primary text-on-primary px-gutter-md py-gutter-xs font-label text-label-lg hover:bg-primary-container hover:border-primary-container active:scale-95 transition-all duration-state-change"
               >
                 <KomaIcon name="menu_book" size-class="text-body-md" />
                 <span>{{ primaryCtaLabel }}</span>
@@ -105,14 +110,21 @@
                 :href="firstExternalChapter.externalUrl"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-secondary-container text-on-secondary-container px-gutter-md py-gutter-xs font-label text-label-lg hover:bg-surface-variant active:scale-95 transition-all duration-state-change"
+                class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container px-gutter-md py-gutter-xs font-label text-label-lg hover:bg-surface-variant hover:border-surface-variant active:scale-95 transition-all duration-state-change"
               >
                 <span>Read External</span>
                 <KomaIcon name="open_in_new" size-class="text-body-sm" />
               </a>
               <span
+                v-else-if="loadingChapters"
+                class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-surface-container border border-surface-container text-on-surface-variant px-gutter-md py-gutter-xs font-label text-label-sm"
+              >
+                <KomaSpinner size="sm" class="text-primary" />
+                <span>Loading chapters…</span>
+              </span>
+              <span
                 v-else
-                class="inline-flex items-center justify-center rounded-full bg-surface-container text-on-surface-variant px-gutter-md py-gutter-xs font-label text-label-sm"
+                class="inline-flex items-center justify-center rounded-full bg-surface-container border border-surface-container text-on-surface-variant px-gutter-md py-gutter-xs font-label text-label-sm"
               >
                 No readable chapters yet
               </span>
@@ -141,13 +153,13 @@
           </div>
 
           <!-- Tags (Clickable to Search) -->
-          <div class="flex flex-wrap gap-gutter-xs">
+          <div class="flex flex-wrap items-center gap-gutter-xs">
             <KomaRatingBadge :rating="manga.contentRating" />
             <NuxtLink
               v-for="tag in manga.tags.slice(0, 10)"
               :key="tag.id"
               :to="{ path: '/search', query: { tag: tag.name } }"
-              class="font-label text-label-sm px-gutter-md py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change"
+              class="inline-flex items-center font-label text-label-sm px-gutter-md py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change"
             >
               {{ tag.name }}
             </NuxtLink>
@@ -191,7 +203,8 @@
               <h2 id="chapters-heading" class="font-title text-title-md text-on-surface">
                 {{ chapterLanguageName }} Chapters
               </h2>
-              <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+              <KomaSpinner v-if="loadingChapters" size="sm" class="text-primary" />
+              <span v-else class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
                 ({{ chapterCount }})
               </span>
             </div>
@@ -236,6 +249,9 @@
             v-if="loadingChapters"
             class="flex flex-col divide-y divide-outline-variant border-y border-outline-variant"
           >
+            <div class="py-gutter-sm px-gutter-xs flex items-center">
+              <KomaSpinner size="sm" label="Loading chapter list…" class="text-primary" />
+            </div>
             <div
               v-for="n in 5"
               :key="n"
@@ -311,7 +327,7 @@
 
                       <span
                         v-if="item.primary.externalUrl"
-                        class="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-secondary-container text-on-secondary-container"
+                        class="inline-flex items-center font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container"
                       >
                         External
                       </span>
@@ -327,7 +343,7 @@
                     <button
                       v-if="item.alternatives.length"
                       type="button"
-                      class="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-surface-container text-on-surface-variant hover:bg-surface-container-high transition-colors duration-state-change"
+                      class="inline-flex items-center font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-surface-container border border-surface-container text-on-surface-variant hover:bg-surface-container-high hover:border-surface-container-high transition-colors duration-state-change"
                       @click="toggleAltGroups(item.chapterKey)"
                     >
                       {{ item.alternatives.length + 1 }} groups
@@ -350,16 +366,15 @@
                       "
                       @click="handleDownloadChapter(item.primary)"
                     >
+                      <KomaSpinner
+                        v-if="!isChapterCached(item.primary.id) && getJobForChapter(item.primary.id)"
+                        size="sm"
+                        class="text-primary"
+                      />
                       <KomaIcon
-                        :name="
-                          isChapterCached(item.primary.id)
-                            ? 'offline_pin'
-                            : getJobForChapter(item.primary.id)
-                              ? 'downloading'
-                              : 'download'
-                        "
+                        v-else
+                        :name="isChapterCached(item.primary.id) ? 'offline_pin' : 'download'"
                         size-class="text-title-sm"
-                        :class="getJobForChapter(item.primary.id) ? 'animate-pulse text-primary' : ''"
                       />
                     </button>
 

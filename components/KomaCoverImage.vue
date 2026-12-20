@@ -1,11 +1,20 @@
 <template>
   <div
     class="relative overflow-hidden bg-surface-container shrink-0"
-    :class="[containerClass, !loaded && !errored ? 'animate-pulse' : '']"
+    :class="containerClass"
   >
+    <div
+      v-if="src && !loaded && !errored"
+      class="absolute inset-0 flex items-center justify-center pointer-events-none"
+      aria-hidden="true"
+    >
+      <div class="absolute inset-0 bg-surface-container animate-pulse" />
+      <KomaSpinner size="sm" class="relative text-on-surface-variant/60" />
+    </div>
+
     <img
-      v-if="src && !errored"
-      :src="src"
+      v-if="resolvedSrc && !errored"
+      :src="resolvedSrc"
       :alt="alt"
       loading="lazy"
       decoding="async"
@@ -13,10 +22,11 @@
       class="w-full h-full object-cover transition-opacity duration-surface-enter ease-surface-enter"
       :class="loaded ? 'opacity-100' : 'opacity-0'"
       @load="loaded = true"
-      @error="errored = true"
+      @error="handleImageError"
     >
+
     <div
-      v-else
+      v-if="!src || errored"
       class="w-full h-full flex flex-col items-center justify-center gap-1 p-2 text-on-surface-variant bg-surface-container-low"
     >
       <KomaIcon name="menu_book" size-class="text-headline-md opacity-50" />
@@ -41,14 +51,75 @@ const props = withDefaults(
   },
 )
 
+const { fetchCachedImageUrl } = useDeviceCache()
+
+const resolvedSrc = ref<string | null>(null)
 const loaded = ref(false)
 const errored = ref(false)
 
+let activeBlobUrl: string | null = null
+let loadSeq = 0
+let isUnmounted = false
+
+function revokeActiveBlob() {
+  if (activeBlobUrl) {
+    URL.revokeObjectURL(activeBlobUrl)
+    activeBlobUrl = null
+  }
+}
+
+async function resolveCover(src: string | null | undefined) {
+  const seq = ++loadSeq
+  revokeActiveBlob()
+  loaded.value = false
+  errored.value = false
+  resolvedSrc.value = null
+
+  if (!src) return
+
+  if (!import.meta.client) {
+    resolvedSrc.value = src
+    return
+  }
+
+  try {
+    const result = await fetchCachedImageUrl('thumbnails', src)
+    if (isUnmounted || seq !== loadSeq) {
+      if (result.isBlob && result.url) {
+        URL.revokeObjectURL(result.url)
+      }
+      return
+    }
+    if (result.isBlob) {
+      activeBlobUrl = result.url
+    }
+    resolvedSrc.value = result.url
+  } catch {
+    if (isUnmounted || seq !== loadSeq) return
+    resolvedSrc.value = src
+  }
+}
+
+function handleImageError() {
+  if (activeBlobUrl && resolvedSrc.value === activeBlobUrl && props.src && props.src !== activeBlobUrl) {
+    revokeActiveBlob()
+    resolvedSrc.value = props.src
+    return
+  }
+  errored.value = true
+}
+
 watch(
   () => props.src,
-  () => {
-    loaded.value = false
-    errored.value = false
+  (newSrc) => {
+    void resolveCover(newSrc)
   },
+  { immediate: true },
 )
+
+onBeforeUnmount(() => {
+  isUnmounted = true
+  loadSeq += 1
+  revokeActiveBlob()
+})
 </script>

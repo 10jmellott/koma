@@ -27,7 +27,7 @@
         class="inline-flex items-center justify-center w-8 h-8 rounded-full font-mono text-mono-sm tabular-nums transition-all duration-state-change ease-state-change active:scale-95"
         :class="
           p === page
-            ? 'bg-primary text-on-primary'
+            ? 'bg-primary border border-primary text-on-primary'
             : 'bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container'
         "
         @click="$emit('update:page', p)"

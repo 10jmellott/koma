@@ -58,7 +58,7 @@
               class="rounded-full px-gutter-sm py-0.5 font-mono text-mono-sm transition-colors duration-state-change"
               :class="
                 settings.autoDeleteReadCache
-                  ? 'bg-primary text-on-primary'
+                  ? 'bg-primary border border-primary text-on-primary'
                   : 'bg-surface-container border border-outline-variant text-on-surface-variant'
               "
               @click="updateSetting('autoDeleteReadCache', !settings.autoDeleteReadCache)"
@@ -79,7 +79,7 @@
               class="rounded-full px-gutter-sm py-0.5 font-mono text-mono-sm transition-colors duration-state-change"
               :class="
                 settings.wifiOnlyDownloads
-                  ? 'bg-primary text-on-primary'
+                  ? 'bg-primary border border-primary text-on-primary'
                   : 'bg-surface-container border border-outline-variant text-on-surface-variant'
               "
               @click="updateSetting('wifiOnlyDownloads', !settings.wifiOnlyDownloads)"
@@ -177,7 +177,7 @@
           <template #action>
             <NuxtLink
               to="/"
-              class="rounded-full bg-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container"
+              class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container"
             >
               Find a chapter to cache
             </NuxtLink>
@@ -207,9 +207,9 @@
                 <span class="font-body text-body-sm text-on-surface-variant">
                   {{ formatChapterRange(group.chapters) }} · {{ formatBytes(group.totalBytes) }}
                 </span>
-                <div class="flex flex-wrap gap-1">
+                <div class="flex flex-wrap items-center gap-1">
                   <KomaRatingBadge :rating="group.mangaContentRating" />
-                  <span class="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant">
+                  <span class="inline-flex items-center font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant">
                     Offline ready
                   </span>
                 </div>
