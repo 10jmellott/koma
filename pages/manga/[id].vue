@@ -60,7 +60,7 @@
           <button
             type="button"
             class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container"
-            @click="loadAll"
+            @click="loadAll(true)"
           >
             Try again
           </button>
@@ -101,6 +101,7 @@
                 v-if="primaryReadChapter"
                 :to="`/read/${primaryReadChapter.id}`"
                 class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-primary border border-primary text-on-primary px-gutter-md py-gutter-xs font-label text-label-lg hover:bg-primary-container hover:border-primary-container active:scale-95 transition-all duration-state-change"
+                @click="setActiveReaderMangaId(mangaId)"
               >
                 <KomaIcon name="menu_book" size-class="text-body-md" />
                 <span>{{ primaryCtaLabel }}</span>
@@ -303,6 +304,7 @@
                     :target="item.primary.externalUrl ? '_blank' : undefined"
                     :rel="item.primary.externalUrl ? 'noopener noreferrer' : undefined"
                     class="flex-1 flex flex-col gap-gutter-xs min-w-0"
+                    @click="!item.primary.externalUrl ? setActiveReaderMangaId(mangaId) : undefined"
                   >
                     <div class="flex flex-wrap items-center gap-gutter-sm">
                       <span
@@ -394,7 +396,7 @@
                     :key="alt.id"
                     :to="alt.externalUrl ? '#' : `/read/${alt.id}`"
                     class="py-gutter-xs flex items-center justify-between gap-gutter-sm text-on-surface-variant hover:text-primary"
-                    @click="alt.externalUrl ? openExternal(alt.externalUrl, $event) : undefined"
+                    @click="alt.externalUrl ? openExternal(alt.externalUrl, $event) : setActiveReaderMangaId(mangaId)"
                   >
                     <span class="font-body text-body-sm truncate">
                       {{ alt.scanlationGroupName }} · {{ alt.pages }}p
@@ -426,6 +428,7 @@
               v-for="(sim, idx) in similarManga"
               :key="sim.id"
               :to="`/manga/${sim.id}`"
+              replace
               :style="{ '--stagger-index': idx }"
               class="stagger-item h-full rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col hover:bg-surface-container-low active:scale-[0.99] transition-all duration-state-change"
             >
@@ -463,7 +466,6 @@ import {
 const NuxtLinkComponent = resolveComponent('NuxtLink')
 
 const route = useRoute()
-const router = useRouter()
 const mangaId = computed(() => String(route.params.id))
 
 const { settings } = useKomaSettings()
@@ -479,6 +481,21 @@ const {
 } = useKomaLibrary()
 const { isChapterCached, getJobForChapter, enqueueChapterDownload } = useOfflineDownloads()
 const { fetchMangaById, fetchMangaFeed, fetchSimilarManga, buildChapterTimeline } = useMangaDex()
+const { setActiveReaderMangaId } = useAppNavigation()
+
+interface SeriesPageSnapshot {
+  manga: NormalizedManga | null
+  chapters: NormalizedChapter[]
+  similarManga: NormalizedManga[]
+  selectedLang: string
+  reverseChapters: boolean
+  visibleLimit: number
+  synopsisExpanded: boolean
+  localPreferredGroupId: string | null
+  expandedGroupKeys: string[]
+}
+
+const snapshots = useState<Record<string, SeriesPageSnapshot>>('koma:seriesPageSnapshots', () => ({}))
 
 const manga = ref<NormalizedManga | null>(null)
 const chapters = ref<NormalizedChapter[]>([])
@@ -492,6 +509,39 @@ const visibleLimit = ref(25)
 const selectedLang = ref(settings.value.chapterLanguage || 'en')
 const localPreferredGroupId = ref<string | null>(null)
 const expandedGroupKeys = ref<Set<string>>(new Set())
+
+function saveSnapshot(id: string) {
+  if (!id || !manga.value) return
+  snapshots.value[id] = {
+    manga: manga.value,
+    chapters: chapters.value,
+    similarManga: similarManga.value,
+    selectedLang: selectedLang.value,
+    reverseChapters: reverseChapters.value,
+    visibleLimit: visibleLimit.value,
+    synopsisExpanded: synopsisExpanded.value,
+    localPreferredGroupId: localPreferredGroupId.value,
+    expandedGroupKeys: Array.from(expandedGroupKeys.value),
+  }
+}
+
+function restoreSnapshot(id: string): boolean {
+  const snap = snapshots.value[id]
+  if (!snap || !snap.manga) return false
+  manga.value = snap.manga
+  chapters.value = snap.chapters
+  similarManga.value = snap.similarManga
+  selectedLang.value = snap.selectedLang
+  reverseChapters.value = snap.reverseChapters
+  visibleLimit.value = snap.visibleLimit
+  synopsisExpanded.value = snap.synopsisExpanded
+  localPreferredGroupId.value = snap.localPreferredGroupId
+  expandedGroupKeys.value = new Set(snap.expandedGroupKeys)
+  loadingManga.value = false
+  loadingChapters.value = false
+  errorMsg.value = ''
+  return true
+}
 
 const libraryEntry = computed(() => (manga.value ? getEntry(manga.value.id) : null))
 const readingProgress = computed(() => (manga.value ? getProgress(manga.value.id) : null))
@@ -612,6 +662,7 @@ function cyclePreferredGroup() {
   if (manga.value && libraryEntry.value) {
     setPreferredGroup(manga.value.id, next?.id ?? null, next?.name ?? null)
   }
+  saveSnapshot(mangaId.value)
 }
 
 function toggleAltGroups(key: string) {
@@ -619,6 +670,7 @@ function toggleAltGroups(key: string) {
   if (next.has(key)) next.delete(key)
   else next.add(key)
   expandedGroupKeys.value = next
+  saveSnapshot(mangaId.value)
 }
 
 function progressForChapter(chapterId: string): string {
@@ -667,6 +719,7 @@ async function loadChapters() {
       all = [...all, ...second.chapters]
     }
     chapters.value = all
+    saveSnapshot(mangaId.value)
   } catch {
     chapters.value = []
   } finally {
@@ -680,11 +733,21 @@ async function changeLanguage(lang: string) {
   await loadChapters()
 }
 
-async function loadAll() {
+async function loadAll(force = false) {
+  if (!force && restoreSnapshot(mangaId.value)) {
+    return
+  }
+
   loadingManga.value = true
   errorMsg.value = ''
   similarManga.value = []
   chapters.value = []
+  synopsisExpanded.value = false
+  reverseChapters.value = false
+  visibleLimit.value = 25
+  selectedLang.value = settings.value.chapterLanguage || 'en'
+  localPreferredGroupId.value = null
+  expandedGroupKeys.value = new Set()
 
   try {
     const m = await fetchMangaById(mangaId.value)
@@ -700,9 +763,11 @@ async function loadAll() {
       fetchSimilarManga(m, settings.value.contentRatings, settings.value.chapterLanguage)
         .then((sim) => {
           similarManga.value = sim
+          saveSnapshot(mangaId.value)
         })
         .catch(() => {}),
     ])
+    saveSnapshot(mangaId.value)
   } catch (err: any) {
     errorMsg.value = err?.message || 'Unable to load series.'
     loadingManga.value = false
@@ -710,11 +775,20 @@ async function loadAll() {
   }
 }
 
-watch(mangaId, () => {
-  loadAll()
+watch([synopsisExpanded, reverseChapters, visibleLimit], () => {
+  saveSnapshot(mangaId.value)
+})
+
+watch(mangaId, (nextId, prevId) => {
+  if (prevId) saveSnapshot(prevId)
+  if (nextId) loadAll()
 })
 
 onMounted(() => {
   loadAll()
+})
+
+onBeforeUnmount(() => {
+  saveSnapshot(mangaId.value)
 })
 </script>

@@ -4,8 +4,8 @@
       title="Reading Insights"
       subtitle="Local-only · Private to this device"
       show-back
-      back-to="/library"
-      back-label="Back to Library"
+      back-to="/"
+      back-label="Back to Home"
     >
       <template #actions>
         <span

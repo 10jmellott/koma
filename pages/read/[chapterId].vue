@@ -16,14 +16,15 @@
         :class="[hudSurfaceClass, hudVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-full pointer-events-none']"
       >
         <div class="flex items-center gap-gutter-sm min-w-0">
-          <NuxtLink
-            :to="mangaId ? `/manga/${mangaId}` : '/'"
-            aria-label="Back to series"
+          <button
+            type="button"
+            aria-label="Back to chapter select"
             class="inline-flex items-center justify-center w-9 h-9 rounded-full active:scale-95 transition-all duration-state-change shrink-0"
             :class="hudBtnClass"
+            @click="goUp()"
           >
             <KomaIcon name="arrow_back" size-class="text-title-md" />
-          </NuxtLink>
+          </button>
           <NuxtLink to="/" aria-label="Koma home" class="shrink-0">
             <KomaLogo size="sm" />
           </NuxtLink>
@@ -213,6 +214,7 @@
               <NuxtLink
                 v-if="prevChapter"
                 :to="`/read/${prevChapter.id}`"
+                replace
                 class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm"
                 :class="hudPillClass"
               >
@@ -221,6 +223,7 @@
               <NuxtLink
                 v-if="nextChapter"
                 :to="`/read/${nextChapter.id}`"
+                replace
                 class="rounded-full border px-gutter-lg py-gutter-xs font-label text-label-sm"
                 :class="hudActiveBtnClass"
                 @click="onNextChapterNavigate"
@@ -504,6 +507,7 @@
                 <NuxtLink
                   v-if="nextChapter && currentPage >= pageUrls.length"
                   :to="`/read/${nextChapter.id}`"
+                  replace
                   class="font-label text-label-sm hover:underline"
                   :class="hudAccentClass"
                   @click="onNextChapterNavigate"
@@ -549,6 +553,7 @@
           <NuxtLink
             v-if="nextChapter"
             :to="`/read/${nextChapter.id}`"
+            replace
             class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm hover:opacity-90 transition-opacity duration-state-change shrink-0"
             :class="hudActiveBtnClass"
             @click="onNextChapterNavigate"
@@ -582,6 +587,7 @@ const route = useRoute()
 const router = useRouter()
 const chapterId = computed(() => String(route.params.chapterId))
 
+const { goUp, setActiveReaderMangaId } = useAppNavigation()
 const { settings, resolvedTheme, updateSetting } = useKomaSettings()
 const { recordProgress, getProgress, saveChapterScroll, getChapterScroll } = useKomaLibrary()
 const {
@@ -619,6 +625,13 @@ const bgOptions = [
 ]
 
 const mangaId = computed(() => chapter.value?.mangaId || manga.value?.id || null)
+watch(
+  mangaId,
+  (id) => {
+    if (id) setActiveReaderMangaId(id)
+  },
+  { immediate: true },
+)
 const isVertical = computed(() => settings.value.readerMode === 'vertical')
 const isRtl = computed(() => settings.value.readerMode === 'paged-rtl')
 
@@ -1115,7 +1128,7 @@ function goNextPage() {
     currentPage.value = pageUrls.value.length
   } else if (nextChapter.value) {
     onNextChapterNavigate()
-    router.push(`/read/${nextChapter.value.id}`)
+    router.replace(`/read/${nextChapter.value.id}`)
   }
 }
 
@@ -1125,7 +1138,7 @@ function goPrevPage() {
   } else if (currentPage.value > 1) {
     currentPage.value = 1
   } else if (prevChapter.value) {
-    router.push(`/read/${prevChapter.value.id}`)
+    router.replace(`/read/${prevChapter.value.id}`)
   }
 }
 

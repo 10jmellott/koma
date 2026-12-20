@@ -42,6 +42,7 @@
             :to="`/read/${item.chapterId}`"
             :style="{ '--stagger-index': idx }"
             class="stagger-item h-full rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col justify-between hover:bg-surface-container-low active:scale-[0.99] transition-all duration-state-change ease-state-change"
+            @click="setActiveReaderMangaId(item.mangaId)"
           >
             <KomaCoverImage
               :src="item.coverUrl"
@@ -250,6 +251,7 @@ useHead({
 const { settings } = useKomaSettings()
 const { continueReadingList, allEntries } = useKomaLibrary()
 const { fetchDiscoveryFeed, resolveTagIdsByNames } = useMangaDex()
+const { setActiveReaderMangaId } = useAppNavigation()
 
 const discoveryTabs = [
   { id: 'trending', label: 'Trending 7d' },
@@ -257,13 +259,68 @@ const discoveryTabs = [
   { id: 'gems', label: 'Completed Gems' },
 ]
 
-const activeTab = ref<'trending' | 'rising' | 'gems'>('trending')
-const page = ref(1)
+interface HomePageState {
+  activeTab: 'trending' | 'rising' | 'gems'
+  page: number
+  items: NormalizedManga[]
+  featuredPicks: NormalizedManga[]
+  total: number
+  loadedKey: string
+}
+
+const homeState = useState<HomePageState>('koma:homePageState', () => ({
+  activeTab: 'trending',
+  page: 1,
+  items: [],
+  featuredPicks: [],
+  total: 0,
+  loadedKey: '',
+}))
+
+const activeTab = computed({
+  get: () => homeState.value.activeTab,
+  set: (val: 'trending' | 'rising' | 'gems') => {
+    homeState.value.activeTab = val
+  },
+})
+const page = computed({
+  get: () => homeState.value.page,
+  set: (val: number) => {
+    homeState.value.page = val
+  },
+})
 const pageSize = 8
-const items = ref<NormalizedManga[]>([])
-const featuredPicks = ref<NormalizedManga[]>([])
-const total = ref(0)
-const loading = ref(true)
+const items = computed({
+  get: () => homeState.value.items,
+  set: (val: NormalizedManga[]) => {
+    homeState.value.items = val
+  },
+})
+const featuredPicks = computed({
+  get: () => homeState.value.featuredPicks,
+  set: (val: NormalizedManga[]) => {
+    homeState.value.featuredPicks = val
+  },
+})
+const total = computed({
+  get: () => homeState.value.total,
+  set: (val: number) => {
+    homeState.value.total = val
+  },
+})
+
+const currentFeedKey = computed(() =>
+  [
+    homeState.value.activeTab,
+    homeState.value.page,
+    settings.value.contentRatings.join(','),
+    settings.value.excludedTagNames.join(','),
+    settings.value.chapterLanguage,
+    settings.value.hideUntranslated,
+  ].join('|'),
+)
+
+const loading = ref(homeState.value.loadedKey !== currentFeedKey.value || homeState.value.items.length === 0)
 const errorMsg = ref('')
 
 const headerSubtitle = computed(() => {
@@ -293,6 +350,7 @@ function buildRowSubtitle(manga: NormalizedManga): string {
 async function loadFeed() {
   loading.value = true
   errorMsg.value = ''
+  const requestKey = currentFeedKey.value
   try {
     const excludedIds = await resolveTagIdsByNames(settings.value.excludedTagNames)
     const res = await fetchDiscoveryFeed(activeTab.value, page.value, pageSize, {
@@ -303,6 +361,7 @@ async function loadFeed() {
     })
     items.value = res.items
     total.value = res.total
+    homeState.value.loadedKey = requestKey
     if (activeTab.value === 'trending' && page.value === 1 && res.items.length >= 2 && !featuredPicks.value.length) {
       featuredPicks.value = res.items.slice(0, 2)
     }
@@ -336,11 +395,16 @@ watch(
   () => {
     page.value = 1
     featuredPicks.value = []
+    homeState.value.loadedKey = ''
     loadFeed()
   },
 )
 
 onMounted(() => {
-  loadFeed()
+  if (homeState.value.loadedKey !== currentFeedKey.value || !homeState.value.items.length) {
+    loadFeed()
+  } else {
+    loading.value = false
+  }
 })
 </script>

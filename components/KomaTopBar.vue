@@ -97,13 +97,9 @@ const props = withDefaults(
 )
 
 const route = useRoute()
-const router = useRouter()
+const { goUp } = useAppNavigation()
 
 function handleBack() {
-  if (import.meta.client && window.history.length > 1) {
-    router.back()
-  } else {
-    router.push(props.backTo)
-  }
+  void goUp(props.backTo)
 }
 </script>
