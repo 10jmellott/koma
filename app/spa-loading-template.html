@@ -68,6 +68,7 @@
     // plugins/app-update.client.ts can hide the splash). Skipped while an update reload is in flight.
     setTimeout(function () {
       if (window.__komaApplyingUpdate) return;
+      window.__komaSplashExpired = true;
       var el = document.querySelector('[data-koma-splash]');
       if (el) el.style.display = 'none';
       var root = document.getElementById('__nuxt');

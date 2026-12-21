@@ -47,7 +47,7 @@ export default defineNuxtPlugin({
     const downloadQueue = useState<unknown[]>('koma:downloadQueue', () => [])
 
     let applying = false
-    let splashVisible = true
+    let splashVisible = false
     let hideTimer: ReturnType<typeof setTimeout> | undefined
 
     const splashEl = () => document.querySelector<HTMLElement>(SPLASH_SELECTOR)
@@ -55,22 +55,29 @@ export default defineNuxtPlugin({
 
     // While the splash is up, keep the app underneath from taking focus or key input
     // (e.g. the reader's arrow-key paging on a resume update).
-    const setAppInteractive = (interactive: boolean) => {
-      splashVisible = !interactive
-      appRoot()?.toggleAttribute('inert', !interactive)
-    }
     // inert doesn't stop keys reaching window listeners or wheel/touch scrolling the
     // document (which the reader would record as a new position), so block those too.
+    // Only attached while the splash is up, so normal scrolling stays passive.
+    const blockedEvents = ['keydown', 'wheel', 'touchmove'] as const
     const blockWhileSplash = (event: Event) => {
       // Also check the DOM: the template's boot fallback can hide the splash without us.
-      if (!splashVisible || splashEl()?.style.display === 'none') return
+      if (splashEl()?.style.display === 'none') return
       event.preventDefault()
       event.stopImmediatePropagation()
     }
-    for (const type of ['keydown', 'wheel', 'touchmove'] as const) {
-      window.addEventListener(type, blockWhileSplash, { capture: true, passive: false })
+    const setAppInteractive = (interactive: boolean) => {
+      if (splashVisible === !interactive) return
+      splashVisible = !interactive
+      appRoot()?.toggleAttribute('inert', !interactive)
+      for (const type of blockedEvents) {
+        if (interactive) window.removeEventListener(type, blockWhileSplash, { capture: true })
+        else window.addEventListener(type, blockWhileSplash, { capture: true, passive: false })
+      }
     }
-    setAppInteractive(false)
+    // The template's 20s boot fallback may already have exposed the app; once it has,
+    // launch must not lock it again or reload it out from under the user.
+    const fallbackExpired = () => !!(window as { __komaSplashExpired?: boolean }).__komaSplashExpired
+    if (!fallbackExpired()) setAppInteractive(false)
 
     const hideSplash = () => {
       if (applying) return
@@ -148,7 +155,7 @@ export default defineNuxtPlugin({
       // Wait for needRefresh rather than acting on reg.waiting directly: it flips only
       // after the PWA plugin has wired up its reload-on-controlling listener.
       if (pwa.needRefresh || reg.waiting || reg.installing) {
-        if (await waitForNeedRefresh(INSTALL_WAIT_MS) && applyUpdate()) return
+        if (await waitForNeedRefresh(INSTALL_WAIT_MS) && !fallbackExpired() && applyUpdate()) return
       }
       hideSplash()
     }
