@@ -34,7 +34,8 @@ const STORAGE_KEY = 'koma_settings_v1'
 
 export const DEFAULT_SETTINGS: KomaSettings = {
   theme: 'system',
-  contentRatings: ['safe', 'suggestive'],
+  // Empty = send no contentRating[] and let MangaDex apply its own defaults
+  contentRatings: [],
   chapterLanguage: 'en',
   hideUntranslated: true,
   preferredTagNames: ['Fantasy', 'Mystery', 'Adventure', 'Sci-Fi'],
@@ -66,7 +67,7 @@ function loadSettings(): KomaSettings {
       ...DEFAULT_SETTINGS,
       ...parsed,
       contentRatings:
-        Array.isArray(parsed.contentRatings) && parsed.contentRatings.length > 0
+        Array.isArray(parsed.contentRatings)
           ? parsed.contentRatings
           : [...DEFAULT_SETTINGS.contentRatings],
       preferredTagNames: Array.isArray(parsed.preferredTagNames)
@@ -143,7 +144,6 @@ export function useKomaSettings() {
   function toggleContentRating(rating: ContentRating) {
     const current = new Set(settings.value.contentRatings)
     if (current.has(rating)) {
-      if (current.size === 1) return // Keep at least one rating enabled
       current.delete(rating)
     } else {
       current.add(rating)

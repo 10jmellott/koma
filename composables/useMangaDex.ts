@@ -353,8 +353,7 @@ export function useMangaDex() {
       opts.ids.slice(0, 100).forEach((id) => params.append('ids[]', id))
     }
 
-    const ratings = opts.contentRatings?.length ? opts.contentRatings : (['safe', 'suggestive'] as ContentRating[])
-    ratings.forEach((r) => params.append('contentRating[]', r))
+    opts.contentRatings?.forEach((r) => params.append('contentRating[]', r))
 
     opts.statuses?.forEach((s) => params.append('status[]', s))
     opts.demographics?.forEach((d) => params.append('publicationDemographic[]', d))
@@ -412,9 +411,7 @@ export function useMangaDex() {
   }> {
     const offset = (page - 1) * pageSize
     const neededCount = offset + pageSize
-    const ratings = options.contentRatings?.length
-      ? options.contentRatings
-      : (['safe', 'suggestive'] as ContentRating[])
+    const ratings = options.contentRatings ?? []
     const excludedSet = new Set(options.excludedTagIds || [])
     const nowCutoff = Date.now() + 60 * 1000
 
@@ -644,8 +641,7 @@ export function useMangaDex() {
     if (opts.translatedLanguage) {
       params.append('translatedLanguage[]', opts.translatedLanguage)
     }
-    const ratings = opts.contentRatings?.length ? opts.contentRatings : (['safe', 'suggestive'] as ContentRating[])
-    ratings.forEach((r) => params.append('contentRating[]', r))
+    opts.contentRatings?.forEach((r) => params.append('contentRating[]', r))
 
     // If querying updates for user's library series (capped per request)
     if (opts.mangaIds?.length) {
@@ -657,7 +653,7 @@ export function useMangaDex() {
             translatedLanguage: opts.translatedLanguage || 'en',
             limit: 4,
             orderDir: 'desc',
-            contentRatings: ratings,
+            contentRatings: opts.contentRatings,
             skipDeviceCache: true,
           }),
         ),
