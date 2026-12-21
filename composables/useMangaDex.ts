@@ -294,6 +294,8 @@ export interface SearchMangaParams {
   ids?: string[]
 }
 
+export type DiscoveryFeedTab = 'recent' | 'completed' | 'trending' | 'rising'
+
 export function useMangaDex() {
   const { getCachedJson, setCachedJson } = useDeviceCache()
   const chaptersDeviceCache: DeviceJsonCache = { getCachedJson, setCachedJson }
@@ -402,6 +404,7 @@ export function useMangaDex() {
       excludedTagIds?: string[]
       translatedLanguage?: string
       hideUntranslated?: boolean
+      statuses?: PublicationStatus[]
     },
   ): Promise<{
     items: NormalizedManga[]
@@ -413,10 +416,11 @@ export function useMangaDex() {
     const neededCount = offset + pageSize
     const ratings = options.contentRatings ?? []
     const excludedSet = new Set(options.excludedTagIds || [])
+    const requiredStatuses = new Set(options.statuses || [])
     const nowCutoff = Date.now() + 60 * 1000
 
     const seen = new Map<string, { mangaId: string; chapter: string | null; updatedAt: string }>()
-    const maxChapterBatches = 4
+    const maxChapterBatches = requiredStatuses.size > 0 ? 8 : 4
     let chapterOffset = 0
     let exhausted = false
 
@@ -443,6 +447,11 @@ export function useMangaDex() {
         const mangaRel = rawCh.relationships.find((r) => r.type === 'manga')
         if (!mangaRel?.id || seen.has(mangaRel.id)) continue
 
+        if (requiredStatuses.size > 0) {
+          const relStatus = mangaRel.attributes?.status as PublicationStatus | undefined
+          if (!relStatus || !requiredStatuses.has(relStatus)) continue
+        }
+
         if (excludedSet.size > 0) {
           const relTags = (mangaRel.attributes?.tags as Array<{ id?: string }> | undefined) || []
           if (relTags.some((t) => t.id && excludedSet.has(t.id))) continue
@@ -464,12 +473,26 @@ export function useMangaDex() {
         exhausted = true
         break
       }
-      if (seen.size >= neededCount && batch >= 0) {
+      if (seen.size > neededCount) {
         break
       }
     }
 
     const ordered = Array.from(seen.values())
+    if (!ordered.length && page === 1 && requiredStatuses.size > 0) {
+      return searchManga({
+        limit: pageSize,
+        offset,
+        contentRatings: ratings,
+        statuses: options.statuses,
+        excludedTagIds: options.excludedTagIds,
+        translatedLanguage: options.translatedLanguage,
+        hasAvailableChapters: options.hideUntranslated,
+        orderBy: 'latestUploadedChapter',
+        orderDir: 'desc',
+      })
+    }
+
     const pageSlice = ordered.slice(offset, offset + pageSize)
     if (!pageSlice.length) {
       return {
@@ -503,6 +526,7 @@ export function useMangaDex() {
     for (const entry of pageSlice) {
       const m = mangaById.get(entry.mangaId)
       if (!m) continue
+      if (requiredStatuses.size > 0 && !requiredStatuses.has(m.status)) continue
       items.push({
         ...m,
         lastChapter: entry.chapter || m.lastChapter,
@@ -520,7 +544,7 @@ export function useMangaDex() {
   }
 
   async function fetchDiscoveryFeed(
-    tab: 'recent' | 'trending' | 'rising',
+    tab: DiscoveryFeedTab,
     page: number,
     pageSize: number,
     options: {
@@ -533,6 +557,12 @@ export function useMangaDex() {
     const offset = (page - 1) * pageSize
     if (tab === 'recent') {
       return fetchRecentlyUpdatedFeed(page, pageSize, options)
+    }
+    if (tab === 'completed') {
+      return fetchRecentlyUpdatedFeed(page, pageSize, {
+        ...options,
+        statuses: ['completed'],
+      })
     }
     if (tab === 'trending') {
       return searchManga({

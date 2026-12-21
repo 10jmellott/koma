@@ -239,6 +239,7 @@
 
 <script setup lang="ts">
 import type { NormalizedManga } from '~/types/mangadex'
+import type { DiscoveryFeedTab } from '~/composables/useMangaDex'
 import {
   formatLanguageCode,
   formatRating,
@@ -266,12 +267,13 @@ const homeContinueReading = computed(() =>
 
 const discoveryTabs = [
   { id: 'recent', label: 'Recently Updated' },
+  { id: 'completed', label: 'Recently Completed' },
   { id: 'trending', label: 'Trending' },
   { id: 'rising', label: 'Rising' },
 ]
 
 interface HomePageState {
-  activeTab: 'recent' | 'trending' | 'rising'
+  activeTab: DiscoveryFeedTab
   page: number
   items: NormalizedManga[]
   featuredPicks: NormalizedManga[]
@@ -290,7 +292,7 @@ const homeState = useState<HomePageState>('koma:homePageState', () => ({
 
 const activeTab = computed({
   get: () => homeState.value.activeTab,
-  set: (val: 'recent' | 'trending' | 'rising') => {
+  set: (val: DiscoveryFeedTab) => {
     homeState.value.activeTab = val
   },
 })
@@ -351,8 +353,11 @@ function progressPercent(curr: number, totalPages: number): number {
 
 function buildRowSubtitle(manga: NormalizedManga): string {
   const parts: string[] = []
+  if (activeTab.value === 'completed' || manga.status === 'completed') {
+    parts.push('Completed')
+  }
   if (manga.lastChapter) parts.push(`Ch. ${manga.lastChapter}`)
-  else parts.push(formatStatus(manga.status))
+  else if (manga.status !== 'completed') parts.push(formatStatus(manga.status))
   const rel = formatRelativeTime(manga.updatedAt)
   if (rel) parts.push(`Updated ${rel}`)
   return parts.join(' · ')

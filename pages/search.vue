@@ -16,34 +16,52 @@
     </KomaTopBar>
 
     <main class="px-page-margin pt-gutter-md flex flex-col gap-gutter-lg">
-      <!-- Search Input, Collapsible Tag Matrix & Filter Options -->
+      <!-- Search Input, Quick Filters & Collapsible Filter Options -->
       <section aria-label="Advanced filters" class="flex flex-col gap-gutter-md">
-        <!-- Search Input -->
-        <div class="relative flex items-center">
-          <KomaIcon
-            name="search"
-            size-class="text-title-md text-on-surface-variant absolute left-3 pointer-events-none"
-          />
-          <input
-            id="search-input"
-            v-model="query"
-            type="search"
-            aria-label="Search manga titles"
-            placeholder="Search titles or filter by tags..."
-            class="w-full rounded-lg bg-surface-container-lowest border border-outline-variant pl-10 pr-10 py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary transition-all duration-state-change"
-            @keydown.enter="runSearch(1)"
-          >
-          <Transition name="fade-scale">
-            <button
-              v-if="query"
-              type="button"
-              aria-label="Clear search query"
-              class="absolute right-2.5 inline-flex items-center justify-center w-6 h-6 rounded-full text-on-surface-variant active:scale-90 transition-all duration-state-change"
-              @click="query = ''; runSearch(1)"
+        <!-- Search Input & Exposed Quick Filters -->
+        <div class="flex flex-col gap-gutter-sm">
+          <div class="relative flex items-center">
+            <KomaIcon
+              name="search"
+              size-class="text-title-md text-on-surface-variant absolute left-3 pointer-events-none"
+            />
+            <input
+              id="search-input"
+              v-model="query"
+              type="search"
+              aria-label="Search manga titles"
+              placeholder="Search titles or filter by tags..."
+              class="w-full rounded-lg bg-surface-container-lowest border border-outline-variant pl-10 pr-10 py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary transition-all duration-state-change"
+              @keydown.enter="runSearch(1)"
             >
-              <KomaIcon name="close" size-class="text-body-md" />
-            </button>
-          </Transition>
+            <Transition name="fade-scale">
+              <button
+                v-if="query"
+                type="button"
+                aria-label="Clear search query"
+                class="absolute right-2.5 inline-flex items-center justify-center w-6 h-6 rounded-full text-on-surface-variant active:scale-90 transition-all duration-state-change"
+                @click="query = ''; runSearch(1)"
+              >
+                <KomaIcon name="close" size-class="text-body-md" />
+              </button>
+            </Transition>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Quick filters"
+            class="flex flex-wrap items-center gap-1.5"
+          >
+            <KomaChip
+              interactive
+              :active="isCompletedSelected"
+              :variant="isCompletedSelected ? 'primary' : 'default'"
+              @click="toggleCompletedFilter"
+            >
+              <KomaIcon name="task_alt" :filled="isCompletedSelected" size-class="text-body-sm" />
+              <span>Completed</span>
+            </KomaChip>
+          </div>
         </div>
 
         <!-- Filter Options Panel (starts collapsed; embeds Filters / Tags as a section) -->
@@ -503,6 +521,7 @@ const statusOptions: Array<{ value: PublicationStatus; label: string }> = [
   { value: 'ongoing', label: 'Ongoing' },
   { value: 'completed', label: 'Completed' },
   { value: 'hiatus', label: 'Hiatus' },
+  { value: 'cancelled', label: 'Cancelled' },
 ]
 
 const demographicOptions: Array<{ value: Demographic; label: string }> = [
@@ -616,6 +635,8 @@ const matchesCountLabel = computed(() => {
   return `${start}–${end} of ${total.value} series`
 })
 
+const isCompletedSelected = computed(() => selectedStatuses.value.includes('completed'))
+
 function toggleMulti<T>(arr: T[], value: T) {
   const idx = arr.indexOf(value)
   if (idx >= 0) {
@@ -623,6 +644,11 @@ function toggleMulti<T>(arr: T[], value: T) {
   } else {
     arr.push(value)
   }
+}
+
+function toggleCompletedFilter() {
+  toggleMulti(selectedStatuses.value, 'completed')
+  runSearch(1)
 }
 
 function cycleTag(id: string) {
@@ -765,7 +791,9 @@ onMounted(async () => {
 
   const queryParam = typeof route.query.q === 'string' ? route.query.q : ''
   const tagParam = typeof route.query.tag === 'string' ? route.query.tag : ''
+  const statusParam = typeof route.query.status === 'string' ? route.query.status.toLowerCase() : ''
   let needsFreshSearch = !searchState.value.initialized
+  let shouldStripQuery = false
 
   if (queryParam && queryParam !== query.value) {
     skipNextQueryWatch = true
@@ -782,7 +810,20 @@ onMounted(async () => {
       tagsExpanded.value = true
       needsFreshSearch = true
     }
-    // Strip one-shot query param so returning later preserves user edits
+    shouldStripQuery = true
+  }
+
+  if (statusParam) {
+    const validStatuses: PublicationStatus[] = ['ongoing', 'completed', 'hiatus', 'cancelled']
+    if (validStatuses.includes(statusParam as PublicationStatus)) {
+      selectedStatuses.value = [statusParam as PublicationStatus]
+      needsFreshSearch = true
+    }
+    shouldStripQuery = true
+  }
+
+  if (shouldStripQuery) {
+    // Strip one-shot query params so returning later preserves user edits
     router.replace({ path: '/search' })
   }
 
