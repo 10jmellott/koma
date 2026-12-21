@@ -1,37 +1,8 @@
 <template>
   <div>
-    <KomaTopBar
-      title="Series Details"
-      heading-tag="h2"
-      show-back
-      back-to="/"
-      back-label="Go back"
-    >
-      <template #actions>
-        <button
-          v-if="manga"
-          type="button"
-          class="inline-flex items-center gap-gutter-xs rounded-full px-gutter-md py-gutter-xs font-label text-label-sm active:scale-95 transition-all duration-state-change shrink-0"
-          :class="
-            libraryEntry
-              ? 'bg-secondary-container border border-secondary-container text-on-secondary-container'
-              : 'bg-primary border border-primary text-on-primary'
-          "
-          @click="handleStatusCycle"
-        >
-          <Transition name="icon-swap" mode="out-in">
-            <KomaIcon
-              :key="libraryEntry ? libraryEntry.status : 'unsaved'"
-              :name="libraryEntry ? 'bookmark_added' : 'bookmark_add'"
-              size-class="text-body-sm"
-            />
-          </Transition>
-          <span>{{ libraryEntry ? LIBRARY_STATUS_LABELS[libraryEntry.status] : 'Save' }}</span>
-        </button>
-      </template>
-    </KomaTopBar>
+    <KomaTopBar show-back back-to="/" back-label="Go back" />
 
-    <main class="px-page-margin pt-gutter-md flex flex-col gap-gutter-xl">
+    <main class="px-page-margin pt-gutter-lg flex flex-col gap-gutter-xl">
       <!-- Loading Skeleton -->
       <template v-if="loadingManga">
         <div class="flex items-center px-gutter-xs">
@@ -47,7 +18,10 @@
               <div class="w-1/2 h-3 rounded-full bg-surface-container-low" />
             </div>
             <div class="w-3/5 h-3 rounded-full bg-surface-container" />
-            <div class="w-full h-9 rounded-full bg-surface-container" />
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="w-full h-9 rounded-full bg-surface-container-low" />
+              <div class="w-full h-9 rounded-full bg-surface-container" />
+            </div>
           </div>
         </div>
         <div class="flex flex-col gap-gutter-sm">
@@ -99,42 +73,64 @@
                   {{ formatRating(manga.bayesianRating) }} ★
                 </span>
                 <span class="font-label text-label-sm text-on-surface-variant">
-                  {{ statusAndLangs }}
+                  {{ formatStatus(manga.status) }}
                 </span>
               </div>
 
-              <NuxtLink
-                v-if="primaryReadChapter"
-                :to="`/read/${primaryReadChapter.id}`"
-                class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-primary border border-primary text-on-primary px-gutter-md py-gutter-xs font-label text-label-lg active:scale-95 transition-all duration-state-change"
-                @click="setActiveReaderMangaId(mangaId)"
-              >
-                <KomaIcon name="menu_book" size-class="text-body-md" />
-                <span>{{ primaryCtaLabel }}</span>
-              </NuxtLink>
-              <a
-                v-else-if="firstExternalChapter?.externalUrl"
-                :href="firstExternalChapter.externalUrl"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container px-gutter-md py-gutter-xs font-label text-label-lg active:scale-95 transition-all duration-state-change"
-              >
-                <span>Read External</span>
-                <KomaIcon name="open_in_new" size-class="text-body-sm" />
-              </a>
-              <span
-                v-else-if="loadingChapters"
-                class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-surface-container border border-surface-container text-on-surface-variant px-gutter-md py-gutter-xs font-label text-label-sm"
-              >
-                <KomaSpinner size="sm" class="text-primary" />
-                <span>Loading chapters…</span>
-              </span>
-              <span
-                v-else
-                class="inline-flex items-center justify-center rounded-full bg-surface-container border border-surface-container text-on-surface-variant px-gutter-md py-gutter-xs font-label text-label-sm"
-              >
-                No readable chapters yet
-              </span>
+              <div class="flex flex-col gap-gutter-xs">
+                <button
+                  type="button"
+                  class="inline-flex items-center justify-center gap-gutter-xs rounded-full px-gutter-md py-gutter-xs font-label text-label-lg active:scale-95 transition-all duration-state-change"
+                  :class="
+                    libraryEntry
+                      ? 'bg-secondary-container border border-secondary-container text-on-secondary-container'
+                      : 'bg-surface-container-low border border-outline-variant text-primary'
+                  "
+                  @click="handleStatusCycle"
+                >
+                  <Transition name="icon-swap" mode="out-in">
+                    <KomaIcon
+                      :key="libraryEntry ? libraryEntry.status : 'unsaved'"
+                      :name="libraryEntry ? 'bookmark_added' : 'bookmark_add'"
+                      size-class="text-body-md"
+                    />
+                  </Transition>
+                  <span>{{ libraryEntry ? LIBRARY_STATUS_LABELS[libraryEntry.status] : 'Save' }}</span>
+                </button>
+
+                <NuxtLink
+                  v-if="primaryReadChapter"
+                  :to="`/read/${primaryReadChapter.id}`"
+                  class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-primary border border-primary text-on-primary px-gutter-md py-gutter-xs font-label text-label-lg active:scale-95 transition-all duration-state-change"
+                  @click="setActiveReaderMangaId(mangaId)"
+                >
+                  <KomaIcon name="menu_book" size-class="text-body-md" />
+                  <span>{{ primaryCtaLabel }}</span>
+                </NuxtLink>
+                <a
+                  v-else-if="firstExternalChapter?.externalUrl"
+                  :href="firstExternalChapter.externalUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container px-gutter-md py-gutter-xs font-label text-label-lg active:scale-95 transition-all duration-state-change"
+                >
+                  <span>Read External</span>
+                  <KomaIcon name="open_in_new" size-class="text-body-sm" />
+                </a>
+                <span
+                  v-else-if="loadingChapters"
+                  class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-surface-container border border-surface-container text-on-surface-variant px-gutter-md py-gutter-xs font-label text-label-sm"
+                >
+                  <KomaSpinner size="sm" class="text-primary" />
+                  <span>Loading chapters…</span>
+                </span>
+                <span
+                  v-else
+                  class="inline-flex items-center justify-center rounded-full bg-surface-container border border-surface-container text-on-surface-variant px-gutter-md py-gutter-xs font-label text-label-sm"
+                >
+                  No readable chapters yet
+                </span>
+              </div>
             </div>
           </div>
 
@@ -210,7 +206,7 @@
           <div class="flex items-baseline justify-between gap-gutter-sm flex-wrap">
             <div class="flex items-center gap-gutter-sm">
               <h2 id="chapters-heading" class="font-title text-title-md text-on-surface">
-                {{ chapterLanguageName }} Chapters
+                Chapters
               </h2>
               <KomaSpinner v-if="loadingChapters" size="sm" class="text-primary" />
               <span v-else class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
@@ -242,21 +238,6 @@
             </div>
           </div>
 
-          <!-- Language Filter Pills if multiple available -->
-          <div v-if="manga.availableLanguages.length > 1" class="flex flex-wrap gap-1.5">
-            <KomaChip
-              v-for="lang in manga.availableLanguages.slice(0, 8)"
-              :key="lang"
-              interactive
-              size="compact"
-              :active="selectedLang === lang"
-              :variant="selectedLang === lang ? 'secondary' : 'default'"
-              @click="changeLanguage(lang)"
-            >
-              {{ formatLanguageCode(lang) }}
-            </KomaChip>
-          </div>
-
           <!-- Chapter Skeleton -->
           <div
             v-if="loadingChapters"
@@ -282,8 +263,8 @@
           <KomaEmptyState
             v-else-if="!displayedTimeline.length"
             icon="translate"
-            :title="`No ${chapterLanguageName} chapters found`"
-            description="Try selecting another available translation language above."
+            title="No chapters found"
+            description="No chapters are available in your preferred language yet."
           />
 
           <div
@@ -548,6 +529,8 @@ function saveSnapshot(id: string) {
 function restoreSnapshot(id: string): boolean {
   const snap = snapshots.value[id]
   if (!snap || !snap.manga) return false
+  // Language is driven by Settings only; drop snapshots taken under a different preference
+  if (snap.selectedLang !== (settings.value.chapterLanguage || 'en')) return false
   manga.value = snap.manga
   chapters.value = snap.chapters
   similarManga.value = snap.similarManga
@@ -650,20 +633,6 @@ const creatorLine = computed(() => {
   return parts.join(' · ') || 'Unknown creator'
 })
 
-const statusAndLangs = computed(() => {
-  if (!manga.value) return ''
-  const pref = settings.value.chapterLanguage || 'en'
-  const sorted = [...manga.value.availableLanguages].sort((a, b) => {
-    if (a === pref) return -1
-    if (b === pref) return 1
-    if (a === 'en') return -1
-    if (b === 'en') return 1
-    return 0
-  })
-  const langs = sorted.slice(0, 3).map(formatLanguageCode).join(', ')
-  return langs ? `${formatStatus(manga.value.status)} · ${langs}` : formatStatus(manga.value.status)
-})
-
 useHead(() => ({
   title: manga.value ? `${manga.value.title} — Koma` : 'Series Details — Koma',
 }))
@@ -747,12 +716,6 @@ async function loadChapters() {
   }
 }
 
-async function changeLanguage(lang: string) {
-  selectedLang.value = lang
-  visibleLimit.value = 25
-  await loadChapters()
-}
-
 async function loadAll(force = false) {
   if (!force && restoreSnapshot(mangaId.value)) {
     return
@@ -772,10 +735,6 @@ async function loadAll(force = false) {
   try {
     const m = await fetchMangaById(mangaId.value)
     manga.value = m
-    // Ensure selectedLang exists in availableLanguages, else pick first available
-    if (m.availableLanguages.length && !m.availableLanguages.includes(selectedLang.value)) {
-      selectedLang.value = m.availableLanguages.includes('en') ? 'en' : m.availableLanguages[0]
-    }
     loadingManga.value = false
 
     await Promise.all([
