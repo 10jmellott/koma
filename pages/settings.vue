@@ -97,7 +97,7 @@
           <div class="flex flex-col gap-gutter-xs">
             <span class="font-label text-label-lg text-on-surface">Visible content ratings</span>
             <span class="font-body text-body-sm text-on-surface-variant">
-              Applied by default across Home, Search, and Updates
+              Applied by default across Home, Search, and Updates. Leave all off to use MangaDex's defaults.
             </span>
             <div class="pt-gutter-xs flex flex-wrap gap-gutter-xs" role="group" aria-label="Visible content ratings">
               <button

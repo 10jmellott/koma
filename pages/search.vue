@@ -117,7 +117,7 @@
                       interactive
                       :active="selectedRatings.includes(opt.value)"
                       :variant="selectedRatings.includes(opt.value) ? 'secondary' : 'default'"
-                      @click="toggleMulti(selectedRatings, opt.value, true)"
+                      @click="toggleMulti(selectedRatings, opt.value)"
                     >
                       {{ opt.label }}
                     </KomaChip>
@@ -616,10 +616,9 @@ const matchesCountLabel = computed(() => {
   return `${start}–${end} of ${total.value} series`
 })
 
-function toggleMulti<T>(arr: T[], value: T, keepAtLeastOne = false) {
+function toggleMulti<T>(arr: T[], value: T) {
   const idx = arr.indexOf(value)
   if (idx >= 0) {
-    if (keepAtLeastOne && arr.length === 1) return
     arr.splice(idx, 1)
   } else {
     arr.push(value)
