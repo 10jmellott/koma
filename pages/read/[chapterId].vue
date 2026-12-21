@@ -6,70 +6,55 @@
   >
     <div
       class="min-h-screen mx-auto flex flex-col justify-between transition-all duration-surface-enter"
-      :class="isDoubleSpreadActive ? 'max-w-5xl' : 'max-w-md sm:max-w-xl md:max-w-3xl'"
+      :class="readerWidthClass"
     >
+      <!-- Keyboard-accessible reveal control when HUD is hidden -->
+      <button
+        v-if="!hudVisible"
+        type="button"
+        class="sr-only focus:not-sr-only focus:fixed focus:top-gutter-sm focus:left-1/2 focus:-translate-x-1/2 focus:z-50 rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm shadow-md"
+        :class="hudActiveBtnClass"
+        @click="revealHudWithFocus"
+      >
+        Show reader controls
+      </button>
+
       <!-- Minimalist Top HUD -->
       <header
+        ref="topHudRef"
         data-reader-hud="top"
         :data-hud-visible="hudVisible"
-        class="px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm border-b sticky top-0 z-30 transition-all duration-surface-enter ease-surface-enter"
-        :class="[hudSurfaceClass, hudVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-full pointer-events-none']"
+        :inert="!hudVisible"
+        class="fixed top-0 inset-x-0 mx-auto px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm border-b z-30 transition-all duration-surface-enter ease-surface-enter"
+        :class="[readerWidthClass, hudSurfaceClass, hudVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-full pointer-events-none']"
       >
-        <div class="flex items-center gap-gutter-sm min-w-0">
-          <button
-            type="button"
-            aria-label="Back to chapter select"
-            class="inline-flex items-center justify-center w-9 h-9 rounded-full active:scale-95 transition-all duration-state-change shrink-0"
-            :class="hudBtnClass"
-            @click="goUp()"
-          >
-            <KomaIcon name="arrow_back" size-class="text-title-md" />
-          </button>
-          <NuxtLink to="/" aria-label="Koma home" class="shrink-0">
-            <KomaLogo size="sm" />
-          </NuxtLink>
-          <div class="flex flex-col min-w-0">
-            <h1 class="font-title text-title-sm line-clamp-1" :class="hudTextClass">
-              {{ headerTitle }}
-            </h1>
-            <span class="font-body text-body-sm line-clamp-1" :class="hudMutedClass">
-              {{ headerSubtitle }}
-            </span>
-          </div>
-        </div>
+        <button
+          ref="backBtnRef"
+          type="button"
+          aria-label="Back to chapter select"
+          class="inline-flex items-center justify-center w-9 h-9 rounded-full active:scale-95 transition-all duration-state-change shrink-0"
+          :class="hudBtnClass"
+          @click="goUp()"
+        >
+          <KomaIcon name="arrow_back" size-class="text-title-md" />
+        </button>
 
-        <div class="flex items-center gap-gutter-xs shrink-0">
-          <button
-            type="button"
-            class="rounded-full border px-gutter-sm py-gutter-xs font-label text-label-sm transition-colors duration-state-change"
-            :class="hudPillClass"
-            @click="toggleVerticalMode"
-          >
-            {{ isVertical ? 'Paged' : 'Vertical' }}
-          </button>
+        <h1 class="flex-1 min-w-0 font-title text-title-sm line-clamp-2" :class="hudTextClass">
+          {{ headerTitle }}
+        </h1>
 
-          <button
-            v-if="!isVertical"
-            type="button"
-            class="rounded-full border px-gutter-sm py-gutter-xs font-label text-label-sm transition-colors duration-state-change"
-            :class="hudPillClass"
-            @click="toggleDirection"
-          >
-            {{ isRtl ? 'RTL' : 'LTR' }}
-          </button>
-
-          <button
-            type="button"
-            :aria-expanded="ergonomicsOpen"
-            aria-controls="ergonomics-sheet"
-            aria-label="Reader ergonomics settings"
-            class="inline-flex items-center justify-center w-9 h-9 rounded-full active:scale-95 transition-all duration-state-change"
-            :class="ergonomicsOpen ? hudActiveBtnClass : hudBtnClass"
-            @click="ergonomicsOpen = !ergonomicsOpen"
-          >
-            <KomaIcon name="tune" size-class="text-title-sm" />
-          </button>
-        </div>
+        <button
+          ref="settingsBtnRef"
+          type="button"
+          :aria-expanded="ergonomicsOpen"
+          aria-controls="ergonomics-sheet"
+          aria-label="Reader ergonomics settings"
+          class="inline-flex items-center justify-center w-9 h-9 rounded-full active:scale-95 transition-all duration-state-change shrink-0"
+          :class="ergonomicsOpen ? hudActiveBtnClass : hudBtnClass"
+          @click="ergonomicsOpen = !ergonomicsOpen"
+        >
+          <KomaIcon name="tune" size-class="text-title-sm" />
+        </button>
       </header>
 
       <!-- Main Reading Canvas -->
@@ -141,8 +126,9 @@
         <!-- CONTINUOUS VERTICAL SCROLL MODE -->
         <div
           v-else-if="isVertical"
-          class="flex-1 flex flex-col px-0"
-          :class="settings.verticalPageGap === 'seamless' ? 'gap-0 py-0' : 'gap-gutter-xs py-gutter-xs'"
+          class="flex-1 flex flex-col px-0 transition-[padding-bottom] duration-surface-enter ease-surface-enter"
+          :class="settings.verticalPageGap === 'seamless' ? 'gap-0 pt-0' : 'gap-gutter-xs pt-gutter-xs'"
+          :style="verticalContainerStyle"
           @click="toggleHud"
         >
           <div
@@ -301,13 +287,19 @@
 
         <!-- Ergonomics Controls Sheet -->
         <Transition name="sheet">
-          <section
+          <div
             v-if="ergonomicsOpen"
-            id="ergonomics-sheet"
-            aria-labelledby="ergonomics-heading"
-            class="mx-gutter-sm mb-gutter-md rounded-lg border p-gutter-md flex flex-col gap-gutter-md z-30"
-            :class="hudSurfaceClass"
+            class="fixed inset-x-0 mx-auto px-gutter-sm z-40 pointer-events-none"
+            :class="readerWidthClass"
+            :style="{ top: `${topHudHeight + 8}px` }"
           >
+            <section
+              id="ergonomics-sheet"
+              aria-labelledby="ergonomics-heading"
+              class="pointer-events-auto rounded-lg border p-gutter-md flex flex-col gap-gutter-md shadow-lg max-h-[calc(100dvh-160px)] overflow-y-auto"
+              :class="hudSurfaceClass"
+              @click.stop
+            >
             <div class="flex items-center justify-between border-b pb-gutter-sm" :class="hudBorderClass">
               <h2 id="ergonomics-heading" class="font-title text-title-sm" :class="hudTextClass">
                 {{ isVertical ? 'Vertical Ergonomics' : 'Reader Ergonomics' }}
@@ -315,6 +307,23 @@
               <span class="font-mono text-mono-sm" :class="hudAccentClass">
                 {{ isOfflineMode ? 'Offline mode' : isVertical ? 'Continuous' : isRtl ? 'Right to Left' : 'Left to Right' }}
               </span>
+            </div>
+
+            <!-- Reading Mode -->
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-label text-label-sm" :class="hudMutedClass">Reading mode</span>
+              <div class="flex items-center gap-gutter-xs">
+                <button
+                  v-for="mode in readerModeOptions"
+                  :key="mode.value"
+                  type="button"
+                  class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm transition-colors duration-state-change"
+                  :class="settings.readerMode === mode.value ? hudActiveBtnClass : hudPillClass"
+                  @click="updateSetting('readerMode', mode.value)"
+                >
+                  {{ mode.label }}
+                </button>
+              </div>
             </div>
 
             <!-- Background Color -->
@@ -446,16 +455,19 @@
                 }}
               </button>
             </div>
-          </section>
+            </section>
+          </div>
         </Transition>
       </main>
 
       <!-- Minimalist Bottom HUD -->
       <footer
+        ref="bottomHudRef"
         data-reader-hud="bottom"
         :data-hud-visible="hudVisible"
-        class="px-page-margin py-gutter-md border-t flex items-center gap-gutter-md sticky bottom-0 z-30 pb-safe transition-all duration-surface-enter ease-surface-enter"
-        :class="[hudSurfaceClass, hudVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none']"
+        :inert="!hudVisible"
+        class="fixed bottom-0 inset-x-0 mx-auto px-page-margin py-gutter-md border-t flex items-center gap-gutter-md z-30 pb-safe transition-all duration-surface-enter ease-surface-enter"
+        :class="[readerWidthClass, hudSurfaceClass, hudVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none']"
       >
         <template v-if="!isVertical">
           <button
@@ -554,7 +566,7 @@
                 Prev Ch. {{ prevChapter.chapter || '' }}
               </NuxtLink>
               <span
-                class="font-mono text-mono-sm tabular-nums truncate"
+                class="font-mono text-mono-sm tabular-nums min-w-0 truncate"
                 :class="[hudMutedClass, prevChapter ? 'text-center' : 'text-left']"
               >
                 Page {{ currentPage }} / {{ pageUrls.length || 1 }}
@@ -624,10 +636,22 @@ const errorMsg = ref('')
 const currentPage = ref(1)
 const hudVisible = ref(true)
 const ergonomicsOpen = ref(false)
+const topHudRef = ref<HTMLElement | null>(null)
+const bottomHudRef = ref<HTMLElement | null>(null)
+const backBtnRef = ref<HTMLButtonElement | null>(null)
+const settingsBtnRef = ref<HTMLButtonElement | null>(null)
+const topHudHeight = ref(0)
+const bottomHudHeight = ref(0)
 const loadedPages = ref<Set<number>>(new Set())
 const failedPages = ref<Set<number>>(new Set())
 const retryNonce = ref<Record<number, number>>({})
 const viewportWidth = ref(import.meta.client ? window.innerWidth : 390)
+
+const readerModeOptions = [
+  { value: 'vertical' as const, label: 'Vertical' },
+  { value: 'paged-rtl' as const, label: 'RTL' },
+  { value: 'paged-ltr' as const, label: 'LTR' },
+]
 
 const bgOptions = [
   { value: 'dark' as const, label: 'Dark' },
@@ -655,6 +679,18 @@ const isDoubleSpreadActive = computed(() => {
   if (settings.value.doublePageSpread === 'off') return false
   if (settings.value.doublePageSpread === 'on') return viewportWidth.value >= 640
   return viewportWidth.value >= 900
+})
+
+const readerWidthClass = computed(() =>
+  isDoubleSpreadActive.value ? 'max-w-5xl' : 'max-w-md sm:max-w-xl md:max-w-3xl',
+)
+
+const verticalContainerStyle = computed(() => {
+  const baseBottom = settings.value.verticalPageGap === 'seamless' ? 0 : 4
+  if (hudVisible.value && bottomHudHeight.value > 0) {
+    return { paddingBottom: `${baseBottom + bottomHudHeight.value}px` }
+  }
+  return { paddingBottom: `calc(${baseBottom}px + env(safe-area-inset-bottom))` }
 })
 
 const displayedPagedIndices = computed(() => {
@@ -699,15 +735,6 @@ const headerTitle = computed(() => {
   const mTitle = manga.value?.title || chapter.value?.mangaTitle || 'Reader'
   const chPart = chapter.value?.chapter ? `Ch. ${chapter.value.chapter}` : 'Oneshot'
   return `${mTitle} · ${chPart}`
-})
-
-const headerSubtitle = computed(() => {
-  const parts: string[] = []
-  if (isOfflineMode.value) parts.push('Cached offline')
-  else if (isVertical.value) parts.push('Vertical scroll')
-  else parts.push(settings.value.dataSaver ? 'Data saver' : 'Paged')
-  parts.push(`Auto-crop ${settings.value.autoCropMargins ? 'ON' : 'OFF'}`)
-  return parts.join(' · ')
 })
 
 useHead(() => ({
@@ -910,12 +937,19 @@ function cancelPendingRestore() {
 
 let progressRafId: number | null = null
 
+function getVerticalScrollMetrics() {
+  const docHeight = document.documentElement.scrollHeight
+  const viewportHeight = window.innerHeight
+  const maxScroll = Math.max(0, docHeight - viewportHeight)
+  const reservedBottom = isVertical.value && hudVisible.value ? bottomHudHeight.value : 0
+  const baseMaxScroll = Math.max(0, maxScroll - reservedBottom)
+  return { docHeight, viewportHeight, maxScroll, baseMaxScroll }
+}
+
 function updateVerticalProgress() {
   if (!import.meta.client || !isVertical.value || loading.value || !pageUrls.value.length) return
   const y = Math.max(0, window.scrollY)
-  const docHeight = document.documentElement.scrollHeight
-  const vh = window.innerHeight
-  const maxScroll = Math.max(0, docHeight - vh)
+  const { viewportHeight: vh, maxScroll, baseMaxScroll } = getVerticalScrollMetrics()
 
   if (maxScroll <= 0) {
     verticalScrollPercent.value = 100
@@ -927,7 +961,7 @@ function updateVerticalProgress() {
 
   if (pendingRestore.value) return
 
-  if (maxScroll > 0 && y >= maxScroll - 24) {
+  if (baseMaxScroll > 0 && y >= baseMaxScroll - 24) {
     currentPage.value = pageUrls.value.length
     return
   }
@@ -1098,6 +1132,14 @@ function handlePageHide() {
 }
 
 function setHudVisible(visible: boolean) {
+  const changed = hudVisible.value !== visible
+  if (changed && import.meta.client && isVertical.value) {
+    const y = Math.max(0, window.scrollY)
+    const { baseMaxScroll } = getVerticalScrollMetrics()
+    if (y >= baseMaxScroll - bottomHudHeight.value - 24) {
+      suppressScrollUntil = Math.max(suppressScrollUntil, Date.now() + 300)
+    }
+  }
   hudVisible.value = visible
   if (!visible) {
     ergonomicsOpen.value = false
@@ -1267,14 +1309,6 @@ function onTouchEnd(ev: TouchEvent) {
     if (dx < 0) stepRight()
     else stepLeft()
   }
-}
-
-function toggleVerticalMode() {
-  updateSetting('readerMode', isVertical.value ? 'paged-rtl' : 'vertical')
-}
-
-function toggleDirection() {
-  updateSetting('readerMode', isRtl.value ? 'paged-ltr' : 'paged-rtl')
 }
 
 function cycleDoubleSpread() {
@@ -1716,7 +1750,55 @@ async function loadChapter(skipScrollRestore = false) {
   }
 }
 
+function revealHudWithFocus() {
+  setHudVisible(true)
+  scrollAccum = 0
+  lastScrollDir = null
+  if (import.meta.client) {
+    lastScrollY = Math.max(0, window.scrollY)
+  }
+  nextTick(() => {
+    backBtnRef.value?.focus()
+  })
+}
+
 function handleKeydown(ev: KeyboardEvent) {
+  if (ev.key === 'Escape') {
+    if (ergonomicsOpen.value) {
+      ev.preventDefault()
+      ergonomicsOpen.value = false
+      nextTick(() => {
+        settingsBtnRef.value?.focus()
+      })
+      return
+    }
+    if (!hudVisible.value) {
+      ev.preventDefault()
+      revealHudWithFocus()
+      return
+    }
+    ev.preventDefault()
+    setHudVisible(false)
+    return
+  }
+
+  const target = ev.target as HTMLElement | null
+  const isTyping =
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    Boolean(target?.isContentEditable)
+
+  if (!isTyping && !ev.metaKey && !ev.ctrlKey && !ev.altKey && (ev.key === 'h' || ev.key === 'H')) {
+    ev.preventDefault()
+    if (hudVisible.value) {
+      setHudVisible(false)
+    } else {
+      revealHudWithFocus()
+    }
+    return
+  }
+
   if (isVertical.value) {
     if (
       pendingRestore.value &&
@@ -1773,6 +1855,18 @@ watch(isVertical, (val) => {
   }
 })
 
+let hudResizeObserver: ResizeObserver | null = null
+
+function measureHudHeights() {
+  if (!import.meta.client) return
+  if (topHudRef.value) {
+    topHudHeight.value = Math.ceil(topHudRef.value.getBoundingClientRect().height)
+  }
+  if (bottomHudRef.value) {
+    bottomHudHeight.value = Math.ceil(bottomHudRef.value.getBoundingClientRect().height)
+  }
+}
+
 onBeforeRouteLeave(() => {
   flushScrollState()
 })
@@ -1783,6 +1877,14 @@ onMounted(() => {
     setHudVisible(false)
     pendingAutoHide.value = false
     suppressScrollUntil = Date.now() + 600
+  }
+  measureHudHeights()
+  if (typeof ResizeObserver !== 'undefined') {
+    hudResizeObserver = new ResizeObserver(() => {
+      measureHudHeights()
+    })
+    if (topHudRef.value) hudResizeObserver.observe(topHudRef.value)
+    if (bottomHudRef.value) hudResizeObserver.observe(bottomHudRef.value)
   }
   lastScrollY = Math.max(0, window.scrollY)
   window.addEventListener('keydown', handleKeydown)
@@ -1814,6 +1916,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('touchmove', handleUserScrollIntent)
   window.removeEventListener('pagehide', handlePageHide)
   document.removeEventListener('visibilitychange', handleVisibilityChange)
+  hudResizeObserver?.disconnect()
+  hudResizeObserver = null
   resolveObserver?.disconnect()
   revokeBlobs()
 })
