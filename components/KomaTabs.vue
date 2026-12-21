@@ -91,7 +91,14 @@ function syncIndicator(scrollSelectedIntoView = false) {
     ready: true,
   }
   if (scrollSelectedIntoView) {
-    activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    activeEl.scrollIntoView({
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      block: 'nearest',
+      inline: 'nearest',
+    })
   }
 }
 

@@ -479,7 +479,7 @@ export function useMangaDex() {
     }
 
     const ordered = Array.from(seen.values())
-    if (!ordered.length && page === 1 && requiredStatuses.size > 0) {
+    if (!ordered.length && requiredStatuses.size > 0) {
       return searchManga({
         limit: pageSize,
         offset,
