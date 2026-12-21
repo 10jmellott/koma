@@ -529,6 +529,8 @@ function saveSnapshot(id: string) {
 function restoreSnapshot(id: string): boolean {
   const snap = snapshots.value[id]
   if (!snap || !snap.manga) return false
+  // Language is driven by Settings only; drop snapshots taken under a different preference
+  if (snap.selectedLang !== (settings.value.chapterLanguage || 'en')) return false
   manga.value = snap.manga
   chapters.value = snap.chapters
   similarManga.value = snap.similarManga
@@ -733,10 +735,6 @@ async function loadAll(force = false) {
   try {
     const m = await fetchMangaById(mangaId.value)
     manga.value = m
-    // Ensure selectedLang exists in availableLanguages, else pick first available
-    if (m.availableLanguages.length && !m.availableLanguages.includes(selectedLang.value)) {
-      selectedLang.value = m.availableLanguages.includes('en') ? 'en' : m.availableLanguages[0]
-    }
     loadingManga.value = false
 
     await Promise.all([
