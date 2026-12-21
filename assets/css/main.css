@@ -388,7 +388,7 @@
 
 /* Custom thin scrollbars */
 .koma-scroll {
-  overscroll-behavior: none;
+  overscroll-behavior-x: none;
 }
 .koma-scroll::-webkit-scrollbar {
   width: 6px;
