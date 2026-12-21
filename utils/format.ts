@@ -92,6 +92,11 @@ export function formatChapterLabel(volume: string | null, chapter: string | null
   return parts.length ? parts.join(' ') : 'Oneshot'
 }
 
+export function formatChapterShortLabel(chapter: string | null): string {
+  if (chapter && chapter.trim()) return `Ch. ${chapter.trim()}`
+  return 'Oneshot'
+}
+
 export function getDayBucket(isoDate: string): 'Today' | 'Yesterday' | 'Earlier' {
   const date = new Date(isoDate)
   const now = new Date()

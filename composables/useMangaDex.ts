@@ -3,6 +3,7 @@ import type {
   ChapterListResponse,
   ChapterResponse,
   ChapterTimelineItem,
+  ChapterVolumeGroup,
   ContentRating,
   Demographic,
   MangaDexChapter,
@@ -16,6 +17,7 @@ import type {
   NormalizedManga,
   PublicationStatus,
   TagListResponse,
+  VolumeTimelineEntry,
 } from '~/types/mangadex'
 import fetchWithProxy, { transformForProxy } from '~/utils/proxy'
 import { cleanDescription, formatUtcDateParam, pickLocalized } from '~/utils/format'
@@ -272,6 +274,268 @@ export function buildChapterTimeline(
   }
 
   return timeline
+}
+
+function formatVolumeChapterRange(items: ChapterTimelineItem[]): string {
+  const numbered = items
+    .filter((item): item is Extract<ChapterTimelineItem, { kind: 'chapter' }> => item.kind === 'chapter')
+    .map((item) => item.primary)
+    .filter((ch) => Boolean(ch.chapter && ch.chapter.trim()))
+
+  if (!numbered.length) {
+    const chapterCount = items.filter((item) => item.kind === 'chapter').length
+    return chapterCount === 1 ? 'Oneshot' : ''
+  }
+
+  let minCh = numbered[0]
+  let maxCh = numbered[0]
+
+  for (const ch of numbered) {
+    const curNum = ch.chapterNumeric
+    const minNum = minCh.chapterNumeric
+    const maxNum = maxCh.chapterNumeric
+    if (curNum !== null && minNum !== null) {
+      if (curNum < minNum) minCh = ch
+    }
+    if (curNum !== null && maxNum !== null) {
+      if (curNum > maxNum) maxCh = ch
+    }
+  }
+
+  const minLabel = minCh.chapter!.trim()
+  const maxLabel = maxCh.chapter!.trim()
+  return minLabel === maxLabel ? `Ch. ${minLabel}` : `Ch. ${minLabel} – ${maxLabel}`
+}
+
+function parseVolumeNumeric(vol: string | null): number | null {
+  if (!vol) return null
+  const num = Number.parseFloat(vol)
+  return Number.isNaN(num) ? null : num
+}
+
+function getMaxChapterNumeric(rows: Extract<ChapterTimelineItem, { kind: 'chapter' }>[]): number | null {
+  let max: number | null = null
+  for (const r of rows) {
+    const n = r.primary.chapterNumeric
+    if (n !== null && (max === null || n > max)) {
+      max = n
+    }
+  }
+  return max
+}
+
+function getMaxPublishTs(rows: Extract<ChapterTimelineItem, { kind: 'chapter' }>[]): number {
+  let max = 0
+  for (const r of rows) {
+    const ts = new Date(r.primary.publishAt).getTime()
+    if (!Number.isNaN(ts) && ts > max) max = ts
+  }
+  return max
+}
+
+function insertIntraVolumeGaps(
+  rows: Extract<ChapterTimelineItem, { kind: 'chapter' }>[],
+  reverse: boolean,
+  languageLabel: string,
+): ChapterTimelineItem[] {
+  const items: ChapterTimelineItem[] = []
+  let prevWhole: number | null = null
+
+  for (const row of rows) {
+    const currentWhole =
+      row.primary.chapterNumeric !== null && row.primary.chapterNumeric >= 1
+        ? Math.floor(row.primary.chapterNumeric)
+        : null
+
+    if (prevWhole !== null && currentWhole !== null) {
+      const delta = reverse ? currentWhole - prevWhole : prevWhole - currentWhole
+      if (delta > 1 && delta <= 500) {
+        const gapFrom = Math.min(prevWhole, currentWhole) + 1
+        const gapTo = Math.max(prevWhole, currentWhole) - 1
+        items.push({
+          kind: 'gap',
+          from: gapFrom,
+          to: gapTo,
+          language: languageLabel,
+        })
+      }
+    }
+
+    items.push(row)
+    if (currentWhole !== null) {
+      prevWhole = currentWhole
+    }
+  }
+
+  return items
+}
+
+export function groupTimelineByVolume(
+  timeline: ChapterTimelineItem[],
+  reverse = false,
+  languageLabel = 'English',
+): {
+  entries: VolumeTimelineEntry[]
+  hasNamedVolumes: boolean
+} {
+  if (!timeline.length) {
+    return { entries: [], hasNamedVolumes: false }
+  }
+
+  const chapterRows = timeline.filter(
+    (item): item is Extract<ChapterTimelineItem, { kind: 'chapter' }> => item.kind === 'chapter',
+  )
+
+  const hasNamedVolumes = chapterRows.some((row) => Boolean(row.primary.volume?.trim()))
+
+  if (!hasNamedVolumes) {
+    const orderedItems = reverse ? [...timeline].reverse() : timeline
+    return {
+      hasNamedVolumes: false,
+      entries: [
+        {
+          kind: 'volume',
+          key: 'vol:none',
+          volume: null,
+          label: 'No Volume',
+          chapterRangeLabel: formatVolumeChapterRange(orderedItems),
+          chapterCount: chapterRows.length,
+          items: orderedItems,
+        },
+      ],
+    }
+  }
+
+  // Smooth isolated null-volume chapters strictly sandwiched between chapters of the same volume
+  const rawVolumes = chapterRows.map((row) => row.primary.volume?.trim() || null)
+  const effectiveVolumes: Array<string | null> = [...rawVolumes]
+  for (let i = 0; i < chapterRows.length; i++) {
+    if (effectiveVolumes[i] !== null) continue
+    const prevVol = i > 0 ? effectiveVolumes[i - 1] : null
+    const nextVol = i + 1 < chapterRows.length ? rawVolumes[i + 1] : null
+    if (prevVol && nextVol && prevVol === nextVol) {
+      effectiveVolumes[i] = prevVol
+    }
+  }
+
+  // Merge all chapters with the same volume into a single bucket (prevents duplicate/interleaved volume cards)
+  const buckets = new Map<string, { volume: string | null; rows: Extract<ChapterTimelineItem, { kind: 'chapter' }>[] }>()
+  for (let i = 0; i < chapterRows.length; i++) {
+    const vol = effectiveVolumes[i]
+    const bucketKey = vol ? `vol:${vol}` : 'vol:none'
+    const existing = buckets.get(bucketKey)
+    if (existing) {
+      existing.rows.push(chapterRows[i])
+    } else {
+      buckets.set(bucketKey, { volume: vol, rows: [chapterRows[i]] })
+    }
+  }
+
+  const namedBuckets = Array.from(buckets.entries())
+    .filter(([, b]) => b.volume !== null)
+    .sort(([, a], [, b]) => {
+      const numA = parseVolumeNumeric(a.volume)
+      const numB = parseVolumeNumeric(b.volume)
+      if (numA !== null && numB !== null && numA !== numB) return numB - numA
+      if (numA !== null && numB === null) return -1
+      if (numA === null && numB !== null) return 1
+      const chA = getMaxChapterNumeric(a.rows) ?? -1
+      const chB = getMaxChapterNumeric(b.rows) ?? -1
+      if (chA !== chB) return chB - chA
+      return (b.volume || '').localeCompare(a.volume || '', undefined, { numeric: true })
+    })
+
+  const noneBucket = buckets.get('vol:none')
+  const orderedBuckets: Array<[string, { volume: string | null; rows: Extract<ChapterTimelineItem, { kind: 'chapter' }>[] }]> = [
+    ...namedBuckets,
+  ]
+
+  if (noneBucket) {
+    const highestNamed = namedBuckets[0]?.[1]
+    const noneMaxCh = getMaxChapterNumeric(noneBucket.rows)
+    const namedMaxCh = highestNamed ? getMaxChapterNumeric(highestNamed.rows) : null
+    const noneIsLatest =
+      !highestNamed ||
+      (noneMaxCh !== null && namedMaxCh !== null
+        ? noneMaxCh >= namedMaxCh
+        : getMaxPublishTs(noneBucket.rows) >= getMaxPublishTs(highestNamed.rows))
+
+    if (noneIsLatest) {
+      orderedBuckets.unshift(['vol:none', noneBucket])
+    } else {
+      orderedBuckets.push(['vol:none', noneBucket])
+    }
+  }
+
+  if (reverse) {
+    orderedBuckets.reverse()
+  }
+
+  const volumeGroups: ChapterVolumeGroup[] = orderedBuckets.map(([key, bucket]) => {
+    const sortedRows = [...bucket.rows].sort((a, b) => {
+      const numA = a.primary.chapterNumeric ?? -1
+      const numB = b.primary.chapterNumeric ?? -1
+      if (numA !== numB) return reverse ? numA - numB : numB - numA
+      const tsA = new Date(a.primary.publishAt).getTime()
+      const tsB = new Date(b.primary.publishAt).getTime()
+      return reverse ? tsA - tsB : tsB - tsA
+    })
+
+    const items = insertIntraVolumeGaps(sortedRows, reverse, languageLabel)
+    return {
+      kind: 'volume',
+      key,
+      volume: bucket.volume,
+      label: bucket.volume ? `Vol. ${bucket.volume}` : 'No Volume',
+      chapterRangeLabel: formatVolumeChapterRange(items),
+      chapterCount: sortedRows.length,
+      items,
+    }
+  })
+
+  // Insert cross-volume missing chapter banners where integer chapter numbers have a gap across adjacent volumes
+  const entries: VolumeTimelineEntry[] = []
+  let prevEdgeWhole: number | null = null
+
+  for (const group of volumeGroups) {
+    const chapterItems = group.items.filter(
+      (i): i is Extract<ChapterTimelineItem, { kind: 'chapter' }> => i.kind === 'chapter',
+    )
+    const firstWhole =
+      chapterItems[0]?.primary.chapterNumeric !== null &&
+      chapterItems[0]?.primary.chapterNumeric !== undefined &&
+      chapterItems[0].primary.chapterNumeric >= 1
+        ? Math.floor(chapterItems[0].primary.chapterNumeric)
+        : null
+    const lastCh = chapterItems[chapterItems.length - 1]
+    const lastWhole =
+      lastCh?.primary.chapterNumeric !== null &&
+      lastCh?.primary.chapterNumeric !== undefined &&
+      lastCh.primary.chapterNumeric >= 1
+        ? Math.floor(lastCh.primary.chapterNumeric)
+        : null
+
+    if (prevEdgeWhole !== null && firstWhole !== null) {
+      const delta = reverse ? firstWhole - prevEdgeWhole : prevEdgeWhole - firstWhole
+      if (delta > 1 && delta <= 500) {
+        const gapFrom = Math.min(prevEdgeWhole, firstWhole) + 1
+        const gapTo = Math.max(prevEdgeWhole, firstWhole) - 1
+        entries.push({
+          kind: 'gap',
+          from: gapFrom,
+          to: gapTo,
+          language: languageLabel,
+        })
+      }
+    }
+
+    entries.push(group)
+    if (lastWhole !== null) {
+      prevEdgeWhole = lastWhole
+    }
+  }
+
+  return { entries, hasNamedVolumes: true }
 }
 
 export interface SearchMangaParams {
@@ -843,5 +1107,6 @@ export function useMangaDex() {
     buildCoverUrl,
     buildChapterPageUrl,
     buildChapterTimeline,
+    groupTimelineByVolume,
   }
 }

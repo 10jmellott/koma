@@ -204,3 +204,15 @@ export interface ChapterGapItem {
 }
 
 export type ChapterTimelineItem = ChapterRowItem | ChapterGapItem
+
+export interface ChapterVolumeGroup {
+  kind: 'volume'
+  key: string
+  volume: string | null
+  label: string
+  chapterRangeLabel: string
+  chapterCount: number
+  items: ChapterTimelineItem[]
+}
+
+export type VolumeTimelineEntry = ChapterVolumeGroup | ChapterGapItem
