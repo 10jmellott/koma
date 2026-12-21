@@ -607,9 +607,10 @@ export function useMangaDex() {
     if (opts?.translatedLanguage) {
       params.append('translatedLanguage[]', opts.translatedLanguage)
     }
-    const ratings: ContentRating[] = opts?.contentRatings?.length
-      ? opts.contentRatings
-      : ['safe', 'suggestive', 'erotica', 'pornographic']
+    // Omitted = all ratings (a single title's chapters should always list);
+    // an explicit empty array sends no filter so MangaDex applies its defaults.
+    const ratings: ContentRating[] = opts?.contentRatings
+      ?? ['safe', 'suggestive', 'erotica', 'pornographic']
     ratings.forEach((r) => params.append('contentRating[]', r))
 
     const res = await apiGet<ChapterListResponse>(
@@ -653,7 +654,7 @@ export function useMangaDex() {
             translatedLanguage: opts.translatedLanguage || 'en',
             limit: 4,
             orderDir: 'desc',
-            contentRatings: opts.contentRatings,
+            contentRatings: opts.contentRatings ?? [],
             skipDeviceCache: true,
           }),
         ),
