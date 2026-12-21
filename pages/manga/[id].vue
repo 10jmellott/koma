@@ -14,8 +14,8 @@
           class="inline-flex items-center gap-gutter-xs rounded-full px-gutter-md py-gutter-xs font-label text-label-sm active:scale-95 transition-all duration-state-change shrink-0"
           :class="
             libraryEntry
-              ? 'bg-secondary-container border border-secondary-container text-on-secondary-container hover:bg-surface-variant hover:border-surface-variant'
-              : 'bg-primary border border-primary text-on-primary hover:bg-primary-container hover:border-primary-container'
+              ? 'bg-secondary-container border border-secondary-container text-on-secondary-container'
+              : 'bg-primary border border-primary text-on-primary'
           "
           @click="handleStatusCycle"
         >
@@ -65,7 +65,7 @@
         <template #action>
           <button
             type="button"
-            class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container"
+            class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm"
             @click="loadAll(true)"
           >
             Try again
@@ -106,7 +106,7 @@
               <NuxtLink
                 v-if="primaryReadChapter"
                 :to="`/read/${primaryReadChapter.id}`"
-                class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-primary border border-primary text-on-primary px-gutter-md py-gutter-xs font-label text-label-lg hover:bg-primary-container hover:border-primary-container active:scale-95 transition-all duration-state-change"
+                class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-primary border border-primary text-on-primary px-gutter-md py-gutter-xs font-label text-label-lg active:scale-95 transition-all duration-state-change"
                 @click="setActiveReaderMangaId(mangaId)"
               >
                 <KomaIcon name="menu_book" size-class="text-body-md" />
@@ -117,7 +117,7 @@
                 :href="firstExternalChapter.externalUrl"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container px-gutter-md py-gutter-xs font-label text-label-lg hover:bg-surface-variant hover:border-surface-variant active:scale-95 transition-all duration-state-change"
+                class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container px-gutter-md py-gutter-xs font-label text-label-lg active:scale-95 transition-all duration-state-change"
               >
                 <span>Read External</span>
                 <KomaIcon name="open_in_new" size-class="text-body-sm" />
@@ -152,7 +152,7 @@
             <button
               v-if="manga.description.length > 180"
               type="button"
-              class="self-start font-label text-label-sm text-primary hover:underline"
+              class="self-start font-label text-label-sm text-primary"
               @click="synopsisExpanded = !synopsisExpanded"
             >
               {{ synopsisExpanded ? 'Show less' : 'Read full synopsis' }}
@@ -166,7 +166,7 @@
               v-for="tag in manga.tags.slice(0, 10)"
               :key="tag.id"
               :to="{ path: '/search', query: { tag: tag.name } }"
-              class="inline-flex items-center font-label text-label-sm px-gutter-md py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change"
+              class="inline-flex items-center font-label text-label-sm px-gutter-md py-gutter-xs rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant transition-colors duration-state-change"
             >
               {{ tag.name }}
             </NuxtLink>
@@ -182,7 +182,7 @@
                 <span class="font-label text-label-sm text-on-surface-variant">Assigned shelves</span>
                 <button
                   type="button"
-                  class="font-label text-label-sm text-error hover:underline active:scale-95 transition-transform duration-state-change"
+                  class="font-label text-label-sm text-error active:scale-95 transition-transform duration-state-change"
                   @click="removeFromLibrary(manga.id)"
                 >
                   Remove
@@ -222,14 +222,14 @@
               <button
                 v-if="availableGroups.length > 1"
                 type="button"
-                class="font-label text-label-sm text-primary hover:underline truncate max-w-[180px] active:scale-95 transition-transform duration-state-change"
+                class="font-label text-label-sm text-primary truncate max-w-[180px] active:scale-95 transition-transform duration-state-change"
                 @click="cyclePreferredGroup"
               >
                 Preferred: {{ preferredGroupName || 'Auto' }}
               </button>
               <button
                 type="button"
-                class="inline-flex items-center gap-1 rounded-full bg-surface-container-low border border-outline-variant px-gutter-sm py-0.5 font-label text-label-sm text-on-surface-variant hover:text-on-surface active:scale-95 transition-all duration-state-change"
+                class="inline-flex items-center gap-1 rounded-full bg-surface-container-low border border-outline-variant px-gutter-sm py-0.5 font-label text-label-sm text-on-surface-variant active:scale-95 transition-all duration-state-change"
                 @click="reverseChapters = !reverseChapters"
               >
                 <KomaIcon
@@ -313,7 +313,7 @@
                 :class="idx < 10 ? 'stagger-item' : ''"
                 class="flex flex-col"
               >
-                <div class="py-gutter-md px-gutter-xs flex items-center justify-between gap-gutter-sm hover:bg-surface-container-low transition-colors duration-state-change">
+                <div class="py-gutter-md px-gutter-xs flex items-center justify-between gap-gutter-sm transition-colors duration-state-change">
                   <component
                     :is="item.primary.externalUrl ? 'a' : NuxtLinkComponent"
                     :to="item.primary.externalUrl ? undefined : `/read/${item.primary.id}`"
@@ -362,7 +362,7 @@
                     <button
                       v-if="item.alternatives.length"
                       type="button"
-                      class="inline-flex items-center font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-surface-container border border-surface-container text-on-surface-variant hover:bg-surface-container-high hover:border-surface-container-high active:scale-95 transition-all duration-state-change"
+                      class="inline-flex items-center font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-surface-container border border-surface-container text-on-surface-variant active:scale-95 transition-all duration-state-change"
                       @click="toggleAltGroups(item.chapterKey)"
                     >
                       {{ item.alternatives.length + 1 }} groups
@@ -381,7 +381,7 @@
                       :class="
                         isChapterCached(item.primary.id)
                           ? 'text-primary'
-                          : 'text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
+                          : 'text-on-surface-variant'
                       "
                       @click="handleDownloadChapter(item.primary)"
                     >
@@ -412,7 +412,7 @@
                       v-for="alt in item.alternatives"
                       :key="alt.id"
                       :to="alt.externalUrl ? '#' : `/read/${alt.id}`"
-                      class="py-gutter-xs flex items-center justify-between gap-gutter-sm text-on-surface-variant hover:text-primary transition-colors duration-state-change"
+                      class="py-gutter-xs flex items-center justify-between gap-gutter-sm text-on-surface-variant transition-colors duration-state-change"
                       @click="alt.externalUrl ? openExternal(alt.externalUrl, $event) : setActiveReaderMangaId(mangaId)"
                     >
                       <span class="font-body text-body-sm truncate">
@@ -431,7 +431,7 @@
           <button
             v-if="displayedTimeline.length > visibleLimit"
             type="button"
-            class="self-center rounded-full bg-surface-container-low border border-outline-variant px-gutter-lg py-gutter-xs font-label text-label-sm text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-state-change"
+            class="self-center rounded-full bg-surface-container-low border border-outline-variant px-gutter-lg py-gutter-xs font-label text-label-sm text-on-surface active:scale-95 transition-all duration-state-change"
             @click="visibleLimit += 30"
           >
             Show more chapters ({{ displayedTimeline.length - visibleLimit }} remaining)
@@ -448,7 +448,7 @@
               :to="`/manga/${sim.id}`"
               replace
               :style="{ '--stagger-index': idx }"
-              class="group koma-card-hover stagger-item h-full rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col hover:bg-surface-container-low hover:border-outline/60"
+              class="group koma-card-hover stagger-item h-full rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col"
             >
               <KomaCoverImage
                 :src="sim.coverUrlLarge || sim.coverUrl"
@@ -456,7 +456,7 @@
                 container-class="w-full aspect-[2/3] border-b border-outline-variant"
               />
               <div class="p-gutter-sm flex flex-col justify-between gap-gutter-xs flex-1">
-                <h3 class="font-title text-title-sm text-on-surface line-clamp-2 group-hover:text-primary transition-colors duration-state-change">
+                <h3 class="font-title text-title-sm text-on-surface line-clamp-2 transition-colors duration-state-change">
                   {{ sim.title }}
                 </h3>
                 <span class="font-mono text-mono-sm text-tertiary tabular-nums">

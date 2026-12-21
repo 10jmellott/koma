@@ -7,7 +7,7 @@
     :class="[
       size === 'compact' ? 'px-gutter-sm py-0.5' : 'px-gutter-md py-gutter-xs',
       variantClass,
-      interactive ? 'cursor-pointer hover:-translate-y-[0.5px] active:scale-[0.94]' : '',
+      interactive ? 'cursor-pointer active:scale-[0.94]' : '',
     ]"
   >
     <slot />
@@ -33,15 +33,15 @@ const props = withDefaults(
 const variantClass = computed(() => {
   switch (props.variant) {
     case 'primary':
-      return 'bg-primary border border-primary text-on-primary hover:bg-primary-container hover:border-primary-container'
+      return 'bg-primary border border-primary text-on-primary'
     case 'secondary':
-      return 'bg-secondary-container border border-secondary-container text-on-secondary-container hover:bg-surface-variant hover:border-surface-variant'
+      return 'bg-secondary-container border border-secondary-container text-on-secondary-container'
     case 'tertiary':
       return 'bg-tertiary-container border border-tertiary-container text-on-tertiary-container'
     case 'exclude':
       return 'bg-error-container border border-error-container text-on-error-container'
     default:
-      return 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container hover:text-on-surface'
+      return 'bg-surface-container-low border border-outline-variant text-on-surface-variant'
   }
 })
 </script>

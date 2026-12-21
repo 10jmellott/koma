@@ -11,7 +11,7 @@
       <template #actions>
         <button
           type="button"
-          class="rounded-full bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-xs font-label text-label-sm text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-state-change ease-state-change"
+          class="rounded-full bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-xs font-label text-label-sm text-on-surface active:scale-95 transition-all duration-state-change ease-state-change"
           @click="resetDefaults"
         >
           Reset
@@ -46,7 +46,7 @@
                 :class="
                   settings.theme === opt.value
                     ? 'bg-primary border border-primary text-on-primary'
-                    : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container'
+                    : 'bg-surface-container-low border border-outline-variant text-on-surface-variant'
                 "
                 @click="updateSetting('theme', opt.value, `Theme · ${opt.label}`)"
               >
@@ -70,7 +70,7 @@
             <button
               v-if="!isStandalone && $pwa?.showInstallPrompt"
               type="button"
-              class="rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container px-gutter-md py-gutter-xs font-label text-label-sm hover:bg-surface-variant hover:border-surface-variant shrink-0"
+              class="rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container px-gutter-md py-gutter-xs font-label text-label-sm shrink-0"
               @click="$pwa.install()"
             >
               Install
@@ -125,7 +125,7 @@
               </div>
               <button
                 type="button"
-                class="rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container px-gutter-sm py-0.5 font-mono text-mono-sm hover:bg-surface-variant hover:border-surface-variant transition-colors duration-state-change shrink-0"
+                class="rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container px-gutter-sm py-0.5 font-mono text-mono-sm transition-colors duration-state-change shrink-0"
                 @click="cycleLanguage"
               >
                 {{ formatLanguageCode(settings.chapterLanguage) }}
@@ -252,7 +252,7 @@
             </div>
             <button
               type="button"
-              class="rounded-full bg-surface-container-low border border-outline-variant px-gutter-md py-1 font-label text-label-sm text-on-surface hover:bg-surface-container transition-colors duration-state-change shrink-0"
+              class="rounded-full bg-surface-container-low border border-outline-variant px-gutter-md py-1 font-label text-label-sm text-on-surface transition-colors duration-state-change shrink-0"
               @click="cycleDefaultSort"
             >
               {{ defaultSortLabel }}
@@ -268,7 +268,7 @@
           <NuxtLink
             v-if="continueReadingList.length"
             :to="`/read/${continueReadingList[0].chapterId}`"
-            class="font-label text-label-sm text-primary hover:underline shrink-0"
+            class="font-label text-label-sm text-primary shrink-0"
             @click="setActiveReaderMangaId(continueReadingList[0].mangaId)"
           >
             Preview reader
@@ -290,7 +290,7 @@
                 :class="
                   settings.readerMode === opt.value
                     ? 'bg-primary border border-primary text-on-primary'
-                    : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container'
+                    : 'bg-surface-container-low border border-outline-variant text-on-surface-variant'
                 "
                 @click="updateSetting('readerMode', opt.value, 'Reader defaults · Updated')"
               >
@@ -313,7 +313,7 @@
                 :class="
                   settings.pageFit === opt.value
                     ? 'bg-secondary-container border border-secondary-container text-on-secondary-container'
-                    : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container'
+                    : 'bg-surface-container-low border border-outline-variant text-on-surface-variant'
                 "
                 @click="updateSetting('pageFit', opt.value, 'Reader defaults · Updated')"
               >
@@ -425,7 +425,7 @@
                   :class="
                     clearingTarget !== null || loadingStats || (stat.entries === 0 && stat.bytes === 0)
                       ? 'bg-surface-container-low/60 border-outline-variant/60 text-on-surface-variant/50 cursor-not-allowed'
-                      : 'bg-surface-container-low border-outline-variant text-on-surface hover:bg-surface-container'
+                      : 'bg-surface-container-low border-outline-variant text-on-surface'
                   "
                   @click="handleClearCache(stat.type)"
                 >
@@ -450,7 +450,7 @@
               :class="
                 clearingTarget !== null || loadingStats || (totalDeviceCacheEntries === 0 && totalDeviceCacheBytes === 0)
                   ? 'bg-surface-container-low/60 border-outline-variant/60 text-on-surface-variant/50 cursor-not-allowed'
-                  : 'bg-secondary-container border-secondary-container text-on-secondary-container hover:bg-surface-variant hover:border-surface-variant'
+                  : 'bg-secondary-container border-secondary-container text-on-secondary-container'
               "
               @click="handleClearCache('all')"
             >
@@ -463,10 +463,10 @@
         <div class="rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col divide-y divide-outline-variant">
           <NuxtLink
             to="/downloads"
-            class="group p-gutter-md flex items-center justify-between gap-gutter-md hover:bg-surface-container-low active:scale-[0.99] transition-all duration-state-change ease-state-change"
+            class="group p-gutter-md flex items-center justify-between gap-gutter-md active:scale-[0.99] transition-all duration-state-change ease-state-change"
           >
             <div class="flex items-center gap-gutter-md min-w-0">
-              <KomaIcon name="download_for_offline" size-class="text-title-md text-primary shrink-0 transition-transform duration-surface-enter ease-spring group-hover:scale-110" />
+              <KomaIcon name="download_for_offline" size-class="text-title-md text-primary shrink-0 transition-transform duration-surface-enter ease-spring" />
               <div class="flex flex-col min-w-0">
                 <span class="font-label text-label-lg text-on-surface">Offline Downloads &amp; Cache</span>
                 <span class="font-body text-body-sm text-on-surface-variant">
@@ -474,15 +474,15 @@
                 </span>
               </div>
             </div>
-            <KomaIcon name="chevron_right" size-class="text-title-md text-on-surface-variant shrink-0 transition-transform duration-state-change group-hover:translate-x-0.5" />
+            <KomaIcon name="chevron_right" size-class="text-title-md text-on-surface-variant shrink-0 transition-transform duration-state-change" />
           </NuxtLink>
 
           <NuxtLink
             to="/insights"
-            class="group p-gutter-md flex items-center justify-between gap-gutter-md hover:bg-surface-container-low active:scale-[0.99] transition-all duration-state-change ease-state-change"
+            class="group p-gutter-md flex items-center justify-between gap-gutter-md active:scale-[0.99] transition-all duration-state-change ease-state-change"
           >
             <div class="flex items-center gap-gutter-md min-w-0">
-              <KomaIcon name="bar_chart" size-class="text-title-md text-primary shrink-0 transition-transform duration-surface-enter ease-spring group-hover:scale-110" />
+              <KomaIcon name="bar_chart" size-class="text-title-md text-primary shrink-0 transition-transform duration-surface-enter ease-spring" />
               <div class="flex flex-col min-w-0">
                 <span class="font-label text-label-lg text-on-surface">Private Reading Insights</span>
                 <span class="font-body text-body-sm text-on-surface-variant">
@@ -490,7 +490,7 @@
                 </span>
               </div>
             </div>
-            <KomaIcon name="chevron_right" size-class="text-title-md text-on-surface-variant shrink-0 transition-transform duration-state-change group-hover:translate-x-0.5" />
+            <KomaIcon name="chevron_right" size-class="text-title-md text-on-surface-variant shrink-0 transition-transform duration-state-change" />
           </NuxtLink>
         </div>
       </section>
@@ -499,7 +499,7 @@
       <section aria-label="Reset local data" class="pt-gutter-xs pb-gutter-md">
         <button
           type="button"
-          class="w-full rounded-lg bg-error-container text-on-error-container py-gutter-sm px-gutter-md font-label text-label-lg flex items-center justify-center gap-gutter-sm hover:opacity-90 active:scale-[0.99] transition-all duration-state-change ease-state-change"
+          class="w-full rounded-lg bg-error-container text-on-error-container py-gutter-sm px-gutter-md font-label text-label-lg flex items-center justify-center gap-gutter-sm active:scale-[0.99] transition-all duration-state-change ease-state-change"
           @click="handleClearHistory"
         >
           <KomaIcon name="delete_outline" size-class="text-title-md" />
@@ -695,7 +695,7 @@ const defaultSortLabel = computed(
 function ratingPillClass(rating: ContentRating): string {
   const active = settings.value.contentRatings.includes(rating)
   if (!active) {
-    return 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:bg-surface-container'
+    return 'bg-surface-container-low border border-outline-variant text-on-surface-variant'
   }
   if (rating === 'safe') return 'bg-primary border border-primary text-on-primary'
   if (rating === 'suggestive') return 'bg-tertiary-container border border-tertiary-container text-on-tertiary-container'

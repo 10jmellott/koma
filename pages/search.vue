@@ -5,11 +5,11 @@
         <button
           type="button"
           :disabled="loadingRandom"
-          class="group inline-flex items-center gap-gutter-xs rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container px-gutter-md py-gutter-xs font-label text-label-sm hover:bg-surface-variant hover:border-surface-variant active:scale-95 transition-all duration-state-change ease-state-change disabled:opacity-60"
+          class="group inline-flex items-center gap-gutter-xs rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container px-gutter-md py-gutter-xs font-label text-label-sm active:scale-95 transition-all duration-state-change ease-state-change disabled:opacity-60"
           @click="handleSurpriseMe"
         >
           <KomaSpinner v-if="loadingRandom" size="sm" />
-          <KomaIcon v-else name="shuffle" size-class="text-body-sm transition-transform duration-surface-enter ease-spring group-hover:rotate-180" />
+          <KomaIcon v-else name="shuffle" size-class="text-body-sm transition-transform duration-surface-enter ease-spring" />
           <span>{{ loadingRandom ? 'Picking…' : 'Surprise Me' }}</span>
         </button>
       </template>
@@ -38,7 +38,7 @@
               v-if="query"
               type="button"
               aria-label="Clear search query"
-              class="absolute right-2.5 inline-flex items-center justify-center w-6 h-6 rounded-full text-on-surface-variant hover:bg-surface-container active:scale-90 transition-all duration-state-change"
+              class="absolute right-2.5 inline-flex items-center justify-center w-6 h-6 rounded-full text-on-surface-variant active:scale-90 transition-all duration-state-change"
               @click="query = ''; runSearch(1)"
             >
               <KomaIcon name="close" size-class="text-body-md" />
@@ -77,7 +77,7 @@
             </button>
             <button
               type="button"
-              class="font-label text-label-sm text-primary hover:underline active:scale-95 transition-transform duration-state-change shrink-0"
+              class="font-label text-label-sm text-primary active:scale-95 transition-transform duration-state-change shrink-0"
               @click="resetAllFilters"
             >
               Reset all
@@ -177,7 +177,7 @@
                   <div class="flex items-center gap-gutter-xs shrink-0">
                     <button
                       type="button"
-                      class="rounded-full bg-surface-container-low border border-outline-variant px-gutter-sm py-0.5 font-mono text-mono-sm text-on-surface-variant hover:text-on-surface active:scale-95 transition-all duration-state-change"
+                      class="rounded-full bg-surface-container-low border border-outline-variant px-gutter-sm py-0.5 font-mono text-mono-sm text-on-surface-variant active:scale-95 transition-all duration-state-change"
                       @click="includedTagsMode = includedTagsMode === 'AND' ? 'OR' : 'AND'"
                     >
                       {{ includedTagsMode }}
@@ -209,7 +209,7 @@
                       <button
                         v-if="settings.preferredTagNames.length"
                         type="button"
-                        class="font-label text-label-sm text-primary hover:underline shrink-0"
+                        class="font-label text-label-sm text-primary shrink-0"
                         @click="applyPreferredTags"
                       >
                         Apply preferred ({{ settings.preferredTagNames.length }})
@@ -233,7 +233,7 @@
                           v-for="tag in genreTags"
                           :key="tag.id"
                           type="button"
-                          class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change ease-spring hover:-translate-y-[0.5px] active:scale-[0.94]"
+                          class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change ease-spring active:scale-[0.94]"
                           :class="tagChipClass(tag.id)"
                           @click="cycleTag(tag.id)"
                         >
@@ -255,7 +255,7 @@
                           v-for="tag in formatTags"
                           :key="tag.id"
                           type="button"
-                          class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change ease-spring hover:-translate-y-[0.5px] active:scale-[0.94]"
+                          class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change ease-spring active:scale-[0.94]"
                           :class="tagChipClass(tag.id)"
                           @click="cycleTag(tag.id)"
                         >
@@ -274,7 +274,7 @@
                         class="flex items-center justify-between text-left"
                         @click="showThemes = !showThemes"
                       >
-                        <span class="font-label text-label-sm text-on-surface-variant hover:text-on-surface">
+                        <span class="font-label text-label-sm text-on-surface-variant">
                           {{ showThemes ? 'Hide themes & content' : `Show themes & content (${otherTags.length})` }}
                         </span>
                         <KomaIcon
@@ -289,7 +289,7 @@
                             v-for="tag in otherTags"
                             :key="tag.id"
                             type="button"
-                            class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change ease-spring hover:-translate-y-[0.5px] active:scale-[0.94]"
+                            class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change ease-spring active:scale-[0.94]"
                             :class="tagChipClass(tag.id)"
                             @click="cycleTag(tag.id)"
                           >
@@ -313,7 +313,7 @@
                 <button
                   type="button"
                   :disabled="loading"
-                  class="inline-flex items-center gap-gutter-xs rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container active:scale-95 transition-all duration-state-change shrink-0 disabled:opacity-75"
+                  class="inline-flex items-center gap-gutter-xs rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm active:scale-95 transition-all duration-state-change shrink-0 disabled:opacity-75"
                   @click="runSearch(1)"
                 >
                   <KomaSpinner v-if="loading" size="sm" />
@@ -351,7 +351,7 @@
             <template #action>
               <button
                 type="button"
-                class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container"
+                class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm"
                 @click="runSearch(page)"
               >
                 Retry search
@@ -368,7 +368,7 @@
             <template #action>
               <button
                 type="button"
-                class="rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-surface-variant hover:border-surface-variant"
+                class="rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container px-gutter-lg py-gutter-xs font-label text-label-sm"
                 @click="resetAllFilters"
               >
                 Reset filters
@@ -652,7 +652,7 @@ function tagChipClass(id: string): string {
   if (excludedTagIds.value.includes(id)) {
     return 'bg-error-container border border-error-container text-on-error-container'
   }
-  return 'bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container'
+  return 'bg-surface-container-lowest border border-outline-variant text-on-surface-variant'
 }
 
 function buildFooterMeta(manga: NormalizedManga): string {

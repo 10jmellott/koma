@@ -13,7 +13,7 @@
         type="button"
         aria-label="Previous page"
         :disabled="page <= 1"
-        class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-surface-container-low border border-outline-variant text-on-surface transition-all duration-state-change ease-state-change hover:bg-surface-container active:scale-95 disabled:opacity-40 disabled:pointer-events-none"
+        class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-surface-container-low border border-outline-variant text-on-surface transition-all duration-state-change ease-state-change active:scale-95 disabled:opacity-40 disabled:pointer-events-none"
         @click="$emit('update:page', page - 1)"
       >
         <KomaIcon name="chevron_left" size-class="text-title-sm" />
@@ -28,7 +28,7 @@
         :class="
           p === page
             ? 'bg-primary border border-primary text-on-primary'
-            : 'bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container'
+            : 'bg-surface-container-low border border-outline-variant text-on-surface'
         "
         @click="$emit('update:page', p)"
       >
@@ -39,7 +39,7 @@
         type="button"
         aria-label="Next page"
         :disabled="page >= totalPages"
-        class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-surface-container-low border border-outline-variant text-on-surface transition-all duration-state-change ease-state-change hover:bg-surface-container active:scale-95 disabled:opacity-40 disabled:pointer-events-none"
+        class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-surface-container-low border border-outline-variant text-on-surface transition-all duration-state-change ease-state-change active:scale-95 disabled:opacity-40 disabled:pointer-events-none"
         @click="$emit('update:page', page + 1)"
       >
         <KomaIcon name="chevron_right" size-class="text-title-sm" />

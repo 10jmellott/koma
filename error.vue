@@ -9,7 +9,7 @@
         <template #action>
           <button
             type="button"
-            class="rounded-full bg-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container active:scale-95 transition-all duration-state-change"
+            class="rounded-full bg-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm active:scale-95 transition-all duration-state-change"
             @click="clearError({ redirect: '/' })"
           >
             Back to Reading Desk

@@ -5,7 +5,7 @@
     aria-hidden="true"
     decoding="async"
     :class="sizeClass"
-    class="shrink-0 rounded-[7px] object-cover ring-1 ring-outline-variant/60 transition-transform duration-surface-enter ease-spring group-hover:scale-105"
+    class="shrink-0 rounded-[7px] object-cover ring-1 ring-outline-variant/60 transition-transform duration-surface-enter ease-spring"
   >
 </template>
 

@@ -5,7 +5,7 @@
         <NuxtLink
           to="/search"
           aria-label="Search manga"
-          class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low text-on-surface border border-outline-variant transition-all duration-state-change ease-state-change hover:bg-surface-container active:scale-95"
+          class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low text-on-surface border border-outline-variant transition-all duration-state-change ease-state-change active:scale-95"
         >
           <KomaIcon name="search" size-class="text-title-md" />
         </NuxtLink>
@@ -28,7 +28,7 @@
           </div>
           <NuxtLink
             to="/library"
-            class="font-label text-label-sm text-primary hover:underline shrink-0"
+            class="font-label text-label-sm text-primary shrink-0"
           >
             Library
           </NuxtLink>
@@ -41,7 +41,7 @@
             :key="item.mangaId"
             :to="`/read/${item.chapterId}`"
             :style="{ '--stagger-index': idx }"
-            class="group koma-card-hover stagger-item h-full rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col justify-between hover:bg-surface-container-low hover:border-outline/60"
+            class="group koma-card-hover stagger-item h-full rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col justify-between"
             @click="setActiveReaderMangaId(item.mangaId)"
           >
             <KomaCoverImage
@@ -51,7 +51,7 @@
             />
             <div class="p-gutter-sm flex flex-col justify-between gap-gutter-sm flex-1">
               <div class="flex flex-col gap-gutter-xs min-w-0">
-                <h3 class="font-title text-title-sm text-on-surface leading-snug line-clamp-2 group-hover:text-primary transition-colors duration-state-change">
+                <h3 class="font-title text-title-sm text-on-surface leading-snug line-clamp-2 transition-colors duration-state-change">
                   {{ item.mangaTitle }}
                 </h3>
                 <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
@@ -75,7 +75,7 @@
             :key="manga.id"
             :to="`/manga/${manga.id}`"
             :style="{ '--stagger-index': idx }"
-            class="group koma-card-hover stagger-item h-full rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col justify-between hover:bg-surface-container-low hover:border-outline/60"
+            class="group koma-card-hover stagger-item h-full rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col justify-between"
           >
             <KomaCoverImage
               :src="manga.coverUrlLarge || manga.coverUrl"
@@ -84,7 +84,7 @@
             />
             <div class="p-gutter-sm flex flex-col justify-between gap-gutter-sm flex-1">
               <div class="flex flex-col gap-gutter-xs min-w-0">
-                <h3 class="font-title text-title-sm text-on-surface leading-snug line-clamp-2 group-hover:text-primary transition-colors duration-state-change">
+                <h3 class="font-title text-title-sm text-on-surface leading-snug line-clamp-2 transition-colors duration-state-change">
                   {{ manga.title }}
                 </h3>
                 <div class="flex items-center justify-between gap-1">
@@ -156,7 +156,7 @@
               <template #action>
                 <button
                   type="button"
-                  class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container active:scale-95 transition-all duration-state-change"
+                  class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm active:scale-95 transition-all duration-state-change"
                   @click="loadFeed"
                 >
                   Retry
@@ -174,7 +174,7 @@
               <template #action>
                 <NuxtLink
                   to="/settings"
-                  class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container transition-colors duration-state-change"
+                  class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm transition-colors duration-state-change"
                 >
                   Open Settings
                 </NuxtLink>
@@ -219,10 +219,10 @@
       <section aria-label="Preferences" class="pb-gutter-sm">
         <NuxtLink
           to="/settings"
-          class="group koma-card-hover rounded-lg bg-surface-container-low border border-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md hover:bg-surface-container hover:border-outline/60"
+          class="group koma-card-hover rounded-lg bg-surface-container-low border border-outline-variant p-gutter-md flex items-center justify-between gap-gutter-md"
         >
           <div class="flex items-center gap-gutter-md min-w-0">
-            <KomaIcon name="tune" size-class="text-title-md text-primary shrink-0 transition-transform duration-surface-enter ease-spring group-hover:rotate-45" />
+            <KomaIcon name="tune" size-class="text-title-md text-primary shrink-0 transition-transform duration-surface-enter ease-spring" />
             <div class="flex flex-col min-w-0">
               <span class="font-title text-title-sm text-on-surface">Content &amp; Reader Settings</span>
               <span class="font-body text-body-sm text-on-surface-variant">
@@ -230,7 +230,7 @@
               </span>
             </div>
           </div>
-          <KomaIcon name="chevron_right" size-class="text-title-md text-on-surface-variant shrink-0 transition-transform duration-state-change group-hover:translate-x-0.5" />
+          <KomaIcon name="chevron_right" size-class="text-title-md text-on-surface-variant shrink-0 transition-transform duration-state-change" />
         </NuxtLink>
       </section>
     </main>

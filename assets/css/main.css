@@ -250,7 +250,7 @@
   transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* Interactive Card Elevation */
+/* Interactive Card press feedback (no hover: app is touch-first) */
 .koma-card-hover {
   transition:
     transform 180ms cubic-bezier(0.2, 0, 0, 1),
@@ -258,12 +258,8 @@
     border-color 140ms ease-out,
     box-shadow 180ms ease-out;
 }
-.koma-card-hover:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 14px rgb(var(--koma-on-surface) / 0.06);
-}
 .koma-card-hover:active {
-  transform: translateY(0) scale(0.988);
+  transform: scale(0.988);
 }
 
 /* Nuxt Page Transitions */

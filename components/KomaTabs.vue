@@ -18,7 +18,7 @@
       :class="
         modelValue === tab.id
           ? 'text-primary'
-          : 'text-on-surface-variant hover:text-on-surface'
+          : 'text-on-surface-variant'
       "
       @click="$emit('update:modelValue', tab.id)"
       @keydown.right.prevent="selectByOffset(idx, 1)"
