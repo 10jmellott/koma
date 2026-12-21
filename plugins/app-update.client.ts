@@ -1,0 +1,147 @@
+import { watch } from 'vue'
+
+/**
+ * Controls the launch splash and when a new service worker version is applied.
+ *
+ * With `registerType: 'autoUpdate'` the new worker activated as soon as it
+ * finished installing and the page hard-reloaded, which showed up as "the app
+ * loads, then reloads" right after a deploy. Instead (registerType: 'prompt'):
+ *
+ * - At launch the splash stays up while we do a short update check. If a new
+ *   version is ready (or finishes downloading quickly) we apply it behind the
+ *   splash, and the reloaded page shows the same splash, so it reads as one load.
+ * - If an update lands mid-session we never reload under the user. It's applied
+ *   the next time the app comes back from the background after a long idle, or
+ *   simply picked up on the next cold launch.
+ */
+
+const SPLASH_SELECTOR = '[data-koma-splash]'
+// How long launch waits on the service worker update check before showing the app.
+const UPDATE_CHECK_GRACE_MS = 800
+// How long the splash may hold while a newly found version downloads.
+const INSTALL_WAIT_MS = 8000
+// Safety net if the new worker never takes control after skip-waiting.
+const APPLY_TIMEOUT_MS = 8000
+// Mid-session updates apply on resume only after the app was backgrounded this long.
+const RESUME_APPLY_AFTER_MS = 15 * 60 * 1000
+// Never auto-reload twice in a row inside this window (protects against loops).
+const RELOAD_GUARD_KEY = 'koma_sw_update_reload_at'
+const RELOAD_GUARD_MS = 30 * 1000
+
+interface PwaState {
+  needRefresh: boolean
+  updateServiceWorker: (reloadPage?: boolean) => Promise<void>
+}
+
+const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
+
+export default defineNuxtPlugin({
+  name: 'koma:app-update',
+  enforce: 'post',
+  dependsOn: ['vite-pwa:nuxt:client:plugin'],
+  setup(nuxtApp) {
+    const pwa = (nuxtApp as unknown as { $pwa?: PwaState }).$pwa
+    const sw = 'serviceWorker' in navigator ? navigator.serviceWorker : undefined
+
+    let applying = false
+    let hideTimer: ReturnType<typeof setTimeout> | undefined
+
+    const splashEl = () => document.querySelector<HTMLElement>(SPLASH_SELECTOR)
+
+    const hideSplash = () => {
+      if (applying) return
+      const el = splashEl()
+      if (!el) return
+      el.classList.add('is-hidden')
+      clearTimeout(hideTimer)
+      hideTimer = setTimeout(() => {
+        el.style.display = 'none'
+      }, 260)
+    }
+
+    const showSplash = () => {
+      const el = splashEl()
+      if (!el) return
+      clearTimeout(hideTimer)
+      el.style.display = ''
+      el.classList.remove('is-hidden')
+    }
+
+    const applyUpdate = (): boolean => {
+      if (!pwa || applying) return applying
+      try {
+        const last = Number(sessionStorage.getItem(RELOAD_GUARD_KEY) || 0)
+        if (Date.now() - last < RELOAD_GUARD_MS) return false
+        sessionStorage.setItem(RELOAD_GUARD_KEY, String(Date.now()))
+      }
+      catch {
+        // sessionStorage unavailable; proceed without the loop guard
+      }
+      showSplash()
+      applying = true
+      // Posts SKIP_WAITING; the plugin reloads the page once the new worker controls it.
+      pwa.updateServiceWorker(true).catch(() => {})
+      setTimeout(() => {
+        applying = false
+        hideSplash()
+      }, APPLY_TIMEOUT_MS)
+      return true
+    }
+
+    const waitForNeedRefresh = (timeoutMs: number) =>
+      new Promise<boolean>((resolve) => {
+        if (!pwa) return resolve(false)
+        if (pwa.needRefresh) return resolve(true)
+        let stop: (() => void) | undefined
+        const timer = setTimeout(() => {
+          stop?.()
+          resolve(false)
+        }, timeoutMs)
+        stop = watch(() => pwa.needRefresh, (value) => {
+          if (!value) return
+          clearTimeout(timer)
+          stop?.()
+          resolve(true)
+        })
+      })
+
+    const runLaunchCheck = async () => {
+      // No worker controlling this page means first install or no SW support:
+      // there's nothing to update, so don't hold the splash.
+      if (!pwa || !sw?.controller) return hideSplash()
+
+      const reg = await sw.getRegistration().catch(() => undefined)
+      if (!reg) return hideSplash()
+
+      if (!pwa.needRefresh && !reg.waiting) {
+        await Promise.race([reg.update().catch(() => {}), sleep(UPDATE_CHECK_GRACE_MS)])
+      }
+
+      // Wait for needRefresh rather than acting on reg.waiting directly: it flips only
+      // after the PWA plugin has wired up its reload-on-controlling listener.
+      if (pwa.needRefresh || reg.waiting || reg.installing) {
+        if (await waitForNeedRefresh(INSTALL_WAIT_MS) && applyUpdate()) return
+      }
+      hideSplash()
+    }
+
+    let launched = false
+    nuxtApp.hook('app:suspense:resolve', () => {
+      if (launched) return
+      launched = true
+      runLaunchCheck().catch(() => hideSplash())
+    })
+
+    // Mid-session: hold the update until the app returns from a long background stint.
+    let hiddenAt = 0
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAt = Date.now()
+        return
+      }
+      if (pwa?.needRefresh && hiddenAt && Date.now() - hiddenAt >= RESUME_APPLY_AFTER_MS) {
+        applyUpdate()
+      }
+    })
+  },
+})

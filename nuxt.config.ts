@@ -13,6 +13,15 @@ export default defineNuxtConfig({
 
   css: ['~/assets/css/main.css'],
 
+  // Launch splash, rendered into index.html before the app boots. It lives outside
+  // #__nuxt and is hidden by plugins/app-update.client.ts (not auto-removed by Nuxt)
+  // so it can stay up while a new version is applied behind it.
+  spaLoadingTemplate: 'app/spa-loading-template.html',
+
+  experimental: {
+    spaLoadingTemplateLocation: 'body',
+  },
+
   runtimeConfig: {
     public: {
       proxyBaseUrl: env.NUXT_PUBLIC_PROXY_BASE_URL || env.PROXY_BASE_URL || '',
@@ -23,6 +32,7 @@ export default defineNuxtConfig({
 
   app: {
     baseURL,
+    spaLoaderAttrs: { id: '' },
     pageTransition: { name: 'page', mode: 'out-in' },
     head: {
       title: 'Koma — Clean Minimal Manga Reader',
@@ -66,7 +76,9 @@ export default defineNuxtConfig({
   },
 
   pwa: {
-    registerType: 'autoUpdate',
+    // 'prompt' keeps a new worker waiting instead of activating and hard-reloading
+    // mid-launch; plugins/app-update.client.ts decides when to apply it.
+    registerType: 'prompt',
     manifest: {
       name: 'Koma — Minimal Manga Reader',
       short_name: 'Koma',
