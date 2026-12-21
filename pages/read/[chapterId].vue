@@ -785,12 +785,10 @@ const pendingAutoHide = useState<boolean>('koma:readerAutoHideNext', () => false
 let lastScrollY = 0
 let scrollAccum = 0
 let lastScrollDir: 'up' | 'down' | null = null
-let wasAtBottom = false
 let suppressScrollUntil = 0
 
 const HIDE_SCROLL_THRESHOLD = 44
 const SHOW_SCROLL_THRESHOLD = 36
-const BOTTOM_THRESHOLD = 64
 
 // Exact scroll depth recording & anchor-locked restoration state
 const SCROLL_SAVE_THROTTLE_MS = 150
@@ -1120,7 +1118,6 @@ function onNextChapterNavigate() {
   setHudVisible(false)
   scrollAccum = 0
   lastScrollDir = null
-  wasAtBottom = false
   suppressScrollUntil = Date.now() + 600
 }
 
@@ -1151,24 +1148,6 @@ function handleScroll() {
 
   // Record exact scroll depth continuously in vertical mode
   scheduleScrollPersist()
-
-  const docHeight = document.documentElement.scrollHeight
-  const viewportHeight = window.innerHeight
-  const maxScroll = Math.max(0, docHeight - viewportHeight)
-  const atBottom = maxScroll > 40 && y >= maxScroll - BOTTOM_THRESHOLD
-
-  // Auto-show when reaching the bottom of the page
-  if (atBottom && !wasAtBottom && !loading.value) {
-    wasAtBottom = true
-    scrollAccum = 0
-    lastScrollDir = null
-    setHudVisible(true)
-    lastScrollY = y
-    return
-  }
-  if (!atBottom) {
-    wasAtBottom = false
-  }
 
   // Keep HUD visible while user is adjusting the ergonomics sheet
   if (ergonomicsOpen.value) {
@@ -1772,7 +1751,6 @@ watch(chapterId, (newId, oldId) => {
     }
     scrollAccum = 0
     lastScrollDir = null
-    wasAtBottom = false
     suppressScrollUntil = Date.now() + 600
     lastScrollY = 0
   }
