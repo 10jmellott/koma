@@ -8,6 +8,17 @@
       class="min-h-screen mx-auto flex flex-col justify-between transition-all duration-surface-enter"
       :class="readerWidthClass"
     >
+      <!-- Keyboard-accessible reveal control when HUD is hidden -->
+      <button
+        v-if="!hudVisible"
+        type="button"
+        class="sr-only focus:not-sr-only focus:fixed focus:top-gutter-sm focus:left-1/2 focus:-translate-x-1/2 focus:z-50 rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm shadow-md"
+        :class="hudActiveBtnClass"
+        @click="revealHudWithFocus"
+      >
+        Show reader controls
+      </button>
+
       <!-- Minimalist Top HUD -->
       <header
         ref="topHudRef"
@@ -18,6 +29,7 @@
         :class="[readerWidthClass, hudSurfaceClass, hudVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-full pointer-events-none']"
       >
         <button
+          ref="backBtnRef"
           type="button"
           aria-label="Back to chapter select"
           class="inline-flex items-center justify-center w-9 h-9 rounded-full active:scale-95 transition-all duration-state-change shrink-0"
@@ -32,6 +44,7 @@
         </h1>
 
         <button
+          ref="settingsBtnRef"
           type="button"
           :aria-expanded="ergonomicsOpen"
           aria-controls="ergonomics-sheet"
@@ -625,6 +638,8 @@ const hudVisible = ref(true)
 const ergonomicsOpen = ref(false)
 const topHudRef = ref<HTMLElement | null>(null)
 const bottomHudRef = ref<HTMLElement | null>(null)
+const backBtnRef = ref<HTMLButtonElement | null>(null)
+const settingsBtnRef = ref<HTMLButtonElement | null>(null)
 const topHudHeight = ref(0)
 const bottomHudHeight = ref(0)
 const loadedPages = ref<Set<number>>(new Set())
@@ -1735,7 +1750,55 @@ async function loadChapter(skipScrollRestore = false) {
   }
 }
 
+function revealHudWithFocus() {
+  setHudVisible(true)
+  scrollAccum = 0
+  lastScrollDir = null
+  if (import.meta.client) {
+    lastScrollY = Math.max(0, window.scrollY)
+  }
+  nextTick(() => {
+    backBtnRef.value?.focus()
+  })
+}
+
 function handleKeydown(ev: KeyboardEvent) {
+  if (ev.key === 'Escape') {
+    if (ergonomicsOpen.value) {
+      ev.preventDefault()
+      ergonomicsOpen.value = false
+      nextTick(() => {
+        settingsBtnRef.value?.focus()
+      })
+      return
+    }
+    if (!hudVisible.value) {
+      ev.preventDefault()
+      revealHudWithFocus()
+      return
+    }
+    ev.preventDefault()
+    setHudVisible(false)
+    return
+  }
+
+  const target = ev.target as HTMLElement | null
+  const isTyping =
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    Boolean(target?.isContentEditable)
+
+  if (!isTyping && !ev.metaKey && !ev.ctrlKey && !ev.altKey && (ev.key === 'h' || ev.key === 'H')) {
+    ev.preventDefault()
+    if (hudVisible.value) {
+      setHudVisible(false)
+    } else {
+      revealHudWithFocus()
+    }
+    return
+  }
+
   if (isVertical.value) {
     if (
       pendingRestore.value &&
