@@ -73,7 +73,7 @@
                   {{ formatRating(manga.bayesianRating) }} ★
                 </span>
                 <span class="font-label text-label-sm text-on-surface-variant">
-                  {{ statusAndLangs }}
+                  {{ formatStatus(manga.status) }}
                 </span>
               </div>
 
@@ -206,7 +206,7 @@
           <div class="flex items-baseline justify-between gap-gutter-sm flex-wrap">
             <div class="flex items-center gap-gutter-sm">
               <h2 id="chapters-heading" class="font-title text-title-md text-on-surface">
-                {{ chapterLanguageName }} Chapters
+                Chapters
               </h2>
               <KomaSpinner v-if="loadingChapters" size="sm" class="text-primary" />
               <span v-else class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
@@ -238,21 +238,6 @@
             </div>
           </div>
 
-          <!-- Language Filter Pills if multiple available -->
-          <div v-if="manga.availableLanguages.length > 1" class="flex flex-wrap gap-1.5">
-            <KomaChip
-              v-for="lang in manga.availableLanguages.slice(0, 8)"
-              :key="lang"
-              interactive
-              size="compact"
-              :active="selectedLang === lang"
-              :variant="selectedLang === lang ? 'secondary' : 'default'"
-              @click="changeLanguage(lang)"
-            >
-              {{ formatLanguageCode(lang) }}
-            </KomaChip>
-          </div>
-
           <!-- Chapter Skeleton -->
           <div
             v-if="loadingChapters"
@@ -278,8 +263,8 @@
           <KomaEmptyState
             v-else-if="!displayedTimeline.length"
             icon="translate"
-            :title="`No ${chapterLanguageName} chapters found`"
-            description="Try selecting another available translation language above."
+            title="No chapters found"
+            description="No chapters are available in your preferred language yet."
           />
 
           <div
@@ -646,20 +631,6 @@ const creatorLine = computed(() => {
   return parts.join(' · ') || 'Unknown creator'
 })
 
-const statusAndLangs = computed(() => {
-  if (!manga.value) return ''
-  const pref = settings.value.chapterLanguage || 'en'
-  const sorted = [...manga.value.availableLanguages].sort((a, b) => {
-    if (a === pref) return -1
-    if (b === pref) return 1
-    if (a === 'en') return -1
-    if (b === 'en') return 1
-    return 0
-  })
-  const langs = sorted.slice(0, 3).map(formatLanguageCode).join(', ')
-  return langs ? `${formatStatus(manga.value.status)} · ${langs}` : formatStatus(manga.value.status)
-})
-
 useHead(() => ({
   title: manga.value ? `${manga.value.title} — Koma` : 'Series Details — Koma',
 }))
@@ -741,12 +712,6 @@ async function loadChapters() {
   } finally {
     loadingChapters.value = false
   }
-}
-
-async function changeLanguage(lang: string) {
-  selectedLang.value = lang
-  visibleLimit.value = 25
-  await loadChapters()
 }
 
 async function loadAll(force = false) {
