@@ -59,11 +59,17 @@ export default defineNuxtPlugin({
       splashVisible = !interactive
       appRoot()?.toggleAttribute('inert', !interactive)
     }
-    window.addEventListener('keydown', (event) => {
-      if (!splashVisible) return
+    // inert doesn't stop keys reaching window listeners or wheel/touch scrolling the
+    // document (which the reader would record as a new position), so block those too.
+    const blockWhileSplash = (event: Event) => {
+      // Also check the DOM: the template's boot fallback can hide the splash without us.
+      if (!splashVisible || splashEl()?.style.display === 'none') return
       event.preventDefault()
       event.stopImmediatePropagation()
-    }, { capture: true })
+    }
+    for (const type of ['keydown', 'wheel', 'touchmove'] as const) {
+      window.addEventListener(type, blockWhileSplash, { capture: true, passive: false })
+    }
     setAppInteractive(false)
 
     const hideSplash = () => {
@@ -95,10 +101,12 @@ export default defineNuxtPlugin({
         sessionStorage.setItem(RELOAD_GUARD_KEY, String(Date.now()))
       }
       catch {
-        // sessionStorage unavailable; proceed without the loop guard
+        // Without the loop guard we can't safely auto-reload; leave it for the next cold launch.
+        return false
       }
       showSplash()
       applying = true
+      ;(window as { __komaApplyingUpdate?: boolean }).__komaApplyingUpdate = true
       // Posts SKIP_WAITING; the plugin reloads the page once the new worker controls it.
       pwa.updateServiceWorker(true).catch(() => {})
       setTimeout(() => window.location.reload(), APPLY_TIMEOUT_MS)
@@ -127,7 +135,10 @@ export default defineNuxtPlugin({
       // there's nothing to update, so don't hold the splash.
       if (!pwa || !sw?.controller) return hideSplash()
 
-      const reg = await sw.getRegistration().catch(() => undefined)
+      const reg = await Promise.race([
+        sw.getRegistration().catch(() => undefined),
+        sleep(UPDATE_CHECK_GRACE_MS).then(() => undefined),
+      ])
       if (!reg) return hideSplash()
 
       if (!pwa.needRefresh && !reg.waiting) {
@@ -143,6 +154,7 @@ export default defineNuxtPlugin({
     }
 
     let launched = false
+    nuxtApp.hook('app:error', () => hideSplash())
     nuxtApp.hook('app:suspense:resolve', () => {
       if (launched) return
       launched = true
