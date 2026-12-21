@@ -230,13 +230,13 @@
                 v-for="tag in contentWarningOptions"
                 :key="tag"
                 interactive
-                :active="settings.excludedTagNames.includes(tag)"
-                :variant="settings.excludedTagNames.includes(tag) ? 'exclude' : 'default'"
+                :active="tagState(tag) === 'excluded'"
+                :variant="tagState(tag) === 'excluded' ? 'exclude' : 'default'"
                 @click="toggleExcludedTag(tag)"
               >
                 <span>{{ tag }}</span>
                 <KomaIcon
-                  v-if="settings.excludedTagNames.includes(tag)"
+                  v-if="tagState(tag) === 'excluded'"
                   name="block"
                   size-class="text-label-sm"
                 />
@@ -537,6 +537,7 @@ const {
   lastSavedLabel,
   updateSetting,
   toggleContentRating,
+  getTagPreferenceState,
   toggleExcludedTag,
   cycleTagPreference,
   resetDefaults,
@@ -620,9 +621,7 @@ const contentWarningOptions = ref<string[]>([...FALLBACK_CONTENT_TAGS])
 const languages = ['en', 'es', 'fr', 'pt-br', 'ja']
 
 function tagState(tag: string): 'preferred' | 'excluded' | 'none' {
-  if (settings.value.preferredTagNames.includes(tag)) return 'preferred'
-  if (settings.value.excludedTagNames.includes(tag)) return 'excluded'
-  return 'none'
+  return getTagPreferenceState(tag)
 }
 
 function tagChipVariant(tag: string): 'primary' | 'exclude' | 'default' {

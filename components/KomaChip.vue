@@ -7,7 +7,7 @@
     :class="[
       size === 'compact' ? 'px-gutter-sm py-0.5' : 'px-gutter-md py-gutter-xs',
       variantClass,
-      interactive ? 'cursor-pointer active:scale-[0.94]' : '',
+      interactive ? 'cursor-pointer select-none active:scale-[0.94]' : '',
     ]"
   >
     <slot />

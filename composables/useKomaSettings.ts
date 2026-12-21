@@ -38,8 +38,8 @@ export const DEFAULT_SETTINGS: KomaSettings = {
   contentRatings: [],
   chapterLanguage: 'en',
   hideUntranslated: true,
-  preferredTagNames: ['Fantasy', 'Mystery', 'Adventure', 'Sci-Fi'],
-  excludedTagNames: ['Gore', 'Harem'],
+  preferredTagNames: [],
+  excludedTagNames: [],
   defaultSort: 'rating',
   readerMode: 'vertical',
   pageFit: 'width',
@@ -57,28 +57,76 @@ export const DEFAULT_SETTINGS: KomaSettings = {
 
 let initialized = false
 
+function createDefaultSettings(): KomaSettings {
+  return {
+    ...DEFAULT_SETTINGS,
+    contentRatings: [...DEFAULT_SETTINGS.contentRatings],
+    preferredTagNames: [...DEFAULT_SETTINGS.preferredTagNames],
+    excludedTagNames: [...DEFAULT_SETTINGS.excludedTagNames],
+  }
+}
+
+function normalizeTagLists(preferred: unknown, excluded: unknown): {
+  preferredTagNames: string[]
+  excludedTagNames: string[]
+} {
+  const seen = new Set<string>()
+  const preferredTagNames: string[] = []
+  const excludedTagNames: string[] = []
+
+  if (Array.isArray(preferred)) {
+    for (const raw of preferred) {
+      if (typeof raw !== 'string') continue
+      const name = raw.trim()
+      if (!name) continue
+      const key = name.toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      preferredTagNames.push(name)
+    }
+  }
+
+  if (Array.isArray(excluded)) {
+    for (const raw of excluded) {
+      if (typeof raw !== 'string') continue
+      const name = raw.trim()
+      if (!name) continue
+      const key = name.toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      excludedTagNames.push(name)
+    }
+  }
+
+  return { preferredTagNames, excludedTagNames }
+}
+
 function loadSettings(): KomaSettings {
-  if (!import.meta.client) return { ...DEFAULT_SETTINGS }
+  if (!import.meta.client) return createDefaultSettings()
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) return { ...DEFAULT_SETTINGS }
+    if (!raw) return createDefaultSettings()
     const parsed = JSON.parse(raw) as Partial<KomaSettings>
+    const normalizedTags = normalizeTagLists(
+      Array.isArray(parsed.preferredTagNames)
+        ? parsed.preferredTagNames
+        : DEFAULT_SETTINGS.preferredTagNames,
+      Array.isArray(parsed.excludedTagNames)
+        ? parsed.excludedTagNames
+        : DEFAULT_SETTINGS.excludedTagNames,
+    )
     return {
-      ...DEFAULT_SETTINGS,
+      ...createDefaultSettings(),
       ...parsed,
       contentRatings:
         Array.isArray(parsed.contentRatings)
-          ? parsed.contentRatings
+          ? [...parsed.contentRatings]
           : [...DEFAULT_SETTINGS.contentRatings],
-      preferredTagNames: Array.isArray(parsed.preferredTagNames)
-        ? parsed.preferredTagNames
-        : [...DEFAULT_SETTINGS.preferredTagNames],
-      excludedTagNames: Array.isArray(parsed.excludedTagNames)
-        ? parsed.excludedTagNames
-        : [...DEFAULT_SETTINGS.excludedTagNames],
+      preferredTagNames: normalizedTags.preferredTagNames,
+      excludedTagNames: normalizedTags.excludedTagNames,
     }
   } catch {
-    return { ...DEFAULT_SETTINGS }
+    return createDefaultSettings()
   }
 }
 
@@ -151,62 +199,69 @@ export function useKomaSettings() {
     updateSetting('contentRatings', Array.from(current), 'Content ratings · Updated')
   }
 
+  function getTagPreferenceState(tagName: string): 'preferred' | 'excluded' | 'none' {
+    const key = tagName.toLowerCase()
+    if (settings.value.preferredTagNames.some((t) => t.toLowerCase() === key)) return 'preferred'
+    if (settings.value.excludedTagNames.some((t) => t.toLowerCase() === key)) return 'excluded'
+    return 'none'
+  }
+
   function togglePreferredTag(tagName: string) {
-    const current = new Set(settings.value.preferredTagNames)
-    if (current.has(tagName)) {
-      current.delete(tagName)
-    } else {
-      current.add(tagName)
-      // Remove from excluded if present
-      const exc = settings.value.excludedTagNames.filter((t) => t !== tagName)
-      settings.value.excludedTagNames = exc
+    const key = tagName.toLowerCase()
+    const isPref = settings.value.preferredTagNames.some((t) => t.toLowerCase() === key)
+    const prefWithout = settings.value.preferredTagNames.filter((t) => t.toLowerCase() !== key)
+    const excWithout = settings.value.excludedTagNames.filter((t) => t.toLowerCase() !== key)
+    settings.value = {
+      ...settings.value,
+      preferredTagNames: isPref ? prefWithout : [...prefWithout, tagName],
+      excludedTagNames: excWithout,
     }
-    updateSetting('preferredTagNames', Array.from(current), 'Tags · Updated')
+    persist('Tags · Updated')
   }
 
   function toggleExcludedTag(tagName: string) {
-    const current = new Set(settings.value.excludedTagNames)
-    if (current.has(tagName)) {
-      current.delete(tagName)
-    } else {
-      current.add(tagName)
-      // Remove from preferred if present
-      const pref = settings.value.preferredTagNames.filter((t) => t !== tagName)
-      settings.value.preferredTagNames = pref
+    const key = tagName.toLowerCase()
+    const isExc = settings.value.excludedTagNames.some((t) => t.toLowerCase() === key)
+    const prefWithout = settings.value.preferredTagNames.filter((t) => t.toLowerCase() !== key)
+    const excWithout = settings.value.excludedTagNames.filter((t) => t.toLowerCase() !== key)
+    settings.value = {
+      ...settings.value,
+      preferredTagNames: isExc ? settings.value.preferredTagNames : prefWithout,
+      excludedTagNames: isExc ? excWithout : [...excWithout, tagName],
     }
-    updateSetting('excludedTagNames', Array.from(current), 'Tags · Updated')
+    persist('Tags · Updated')
   }
 
   function cycleTagPreference(tagName: string) {
-    const isPref = settings.value.preferredTagNames.includes(tagName)
-    const isExc = settings.value.excludedTagNames.includes(tagName)
-    if (!isPref && !isExc) {
+    const key = tagName.toLowerCase()
+    const currentState = getTagPreferenceState(tagName)
+    const prefWithout = settings.value.preferredTagNames.filter((t) => t.toLowerCase() !== key)
+    const excWithout = settings.value.excludedTagNames.filter((t) => t.toLowerCase() !== key)
+
+    if (currentState === 'none') {
       settings.value = {
         ...settings.value,
-        preferredTagNames: [...settings.value.preferredTagNames, tagName],
+        preferredTagNames: [...prefWithout, tagName],
+        excludedTagNames: excWithout,
       }
-    } else if (isPref) {
+    } else if (currentState === 'preferred') {
       settings.value = {
         ...settings.value,
-        preferredTagNames: settings.value.preferredTagNames.filter((t) => t !== tagName),
-        excludedTagNames: [...settings.value.excludedTagNames, tagName],
+        preferredTagNames: prefWithout,
+        excludedTagNames: [...excWithout, tagName],
       }
     } else {
       settings.value = {
         ...settings.value,
-        excludedTagNames: settings.value.excludedTagNames.filter((t) => t !== tagName),
+        preferredTagNames: prefWithout,
+        excludedTagNames: excWithout,
       }
     }
     persist('Tags · Updated')
   }
 
   function resetDefaults() {
-    settings.value = {
-      ...DEFAULT_SETTINGS,
-      contentRatings: [...DEFAULT_SETTINGS.contentRatings],
-      preferredTagNames: [...DEFAULT_SETTINGS.preferredTagNames],
-      excludedTagNames: [...DEFAULT_SETTINGS.excludedTagNames],
-    }
+    settings.value = createDefaultSettings()
     resolvedTheme.value = applyThemeToDom(settings.value.theme)
     persist('Defaults · Restored')
   }
@@ -218,6 +273,7 @@ export function useKomaSettings() {
     updateSetting,
     toggleTheme,
     toggleContentRating,
+    getTagPreferenceState,
     togglePreferredTag,
     toggleExcludedTag,
     cycleTagPreference,
