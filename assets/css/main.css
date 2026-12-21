@@ -87,6 +87,8 @@
     -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
     overscroll-behavior: none;
+    /* Allow panning only: disables pinch-zoom and double-tap zoom */
+    touch-action: pan-x pan-y;
   }
 
   body {
