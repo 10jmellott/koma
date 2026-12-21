@@ -333,8 +333,59 @@ function getMaxPublishTs(rows: Extract<ChapterTimelineItem, { kind: 'chapter' }>
   return max
 }
 
+function buildMissingGapItems(
+  aWhole: number,
+  bWhole: number,
+  presentWholeChapters: Set<number>,
+  reportedMissingChapters: Set<number>,
+  reverse: boolean,
+  languageLabel: string,
+): ChapterTimelineItem[] {
+  const delta = reverse ? bWhole - aWhole : aWhole - bWhole
+  if (delta <= 1 || delta > 500) return []
+
+  const rangeStart = Math.min(aWhole, bWhole) + 1
+  const rangeEnd = Math.max(aWhole, bWhole) - 1
+  const ranges: Array<{ from: number; to: number }> = []
+  let currentStart: number | null = null
+  let currentEnd: number | null = null
+
+  for (let ch = rangeStart; ch <= rangeEnd; ch++) {
+    if (!presentWholeChapters.has(ch) && !reportedMissingChapters.has(ch)) {
+      reportedMissingChapters.add(ch)
+      if (currentStart === null) {
+        currentStart = ch
+        currentEnd = ch
+      } else {
+        currentEnd = ch
+      }
+    } else if (currentStart !== null && currentEnd !== null) {
+      ranges.push({ from: currentStart, to: currentEnd })
+      currentStart = null
+      currentEnd = null
+    }
+  }
+
+  if (currentStart !== null && currentEnd !== null) {
+    ranges.push({ from: currentStart, to: currentEnd })
+  }
+
+  if (!reverse) {
+    ranges.reverse()
+  }
+
+  return ranges.map(({ from, to }) => ({
+    kind: 'gap' as const,
+    from,
+    to,
+    language: languageLabel,
+  }))
+}
+
 function insertIntraVolumeGaps(
   rows: Extract<ChapterTimelineItem, { kind: 'chapter' }>[],
+  presentWholeChapters: Set<number>,
+  reportedMissingChapters: Set<number>,
   reverse: boolean,
   languageLabel: string,
 ): ChapterTimelineItem[] {
@@ -348,17 +399,16 @@ function insertIntraVolumeGaps(
         : null
 
     if (prevWhole !== null && currentWhole !== null) {
-      const delta = reverse ? currentWhole - prevWhole : prevWhole - currentWhole
-      if (delta > 1 && delta <= 500) {
-        const gapFrom = Math.min(prevWhole, currentWhole) + 1
-        const gapTo = Math.max(prevWhole, currentWhole) - 1
-        items.push({
-          kind: 'gap',
-          from: gapFrom,
-          to: gapTo,
-          language: languageLabel,
-        })
-      }
+      items.push(
+        ...buildMissingGapItems(
+          prevWhole,
+          currentWhole,
+          presentWholeChapters,
+          reportedMissingChapters,
+          reverse,
+          languageLabel,
+        ),
+      )
     }
 
     items.push(row)
@@ -405,6 +455,14 @@ export function groupTimelineByVolume(
       ],
     }
   }
+
+  const presentWholeChapters = new Set<number>()
+  for (const row of chapterRows) {
+    if (row.primary.chapterNumeric !== null && row.primary.chapterNumeric >= 1) {
+      presentWholeChapters.add(Math.floor(row.primary.chapterNumeric))
+    }
+  }
+  const reportedMissingChapters = new Set<number>()
 
   // Smooth isolated null-volume chapters strictly sandwiched between chapters of the same volume
   const rawVolumes = chapterRows.map((row) => row.primary.volume?.trim() || null)
@@ -481,7 +539,13 @@ export function groupTimelineByVolume(
       return reverse ? tsA - tsB : tsB - tsA
     })
 
-    const items = insertIntraVolumeGaps(sortedRows, reverse, languageLabel)
+    const items = insertIntraVolumeGaps(
+      sortedRows,
+      presentWholeChapters,
+      reportedMissingChapters,
+      reverse,
+      languageLabel,
+    )
     return {
       kind: 'volume',
       key,
@@ -493,7 +557,7 @@ export function groupTimelineByVolume(
     }
   })
 
-  // Insert cross-volume missing chapter banners where integer chapter numbers have a gap across adjacent volumes
+  // Insert cross-volume missing chapter banners validated against the complete timeline
   const entries: VolumeTimelineEntry[] = []
   let prevEdgeWhole: number | null = null
 
@@ -516,16 +580,16 @@ export function groupTimelineByVolume(
         : null
 
     if (prevEdgeWhole !== null && firstWhole !== null) {
-      const delta = reverse ? firstWhole - prevEdgeWhole : prevEdgeWhole - firstWhole
-      if (delta > 1 && delta <= 500) {
-        const gapFrom = Math.min(prevEdgeWhole, firstWhole) + 1
-        const gapTo = Math.max(prevEdgeWhole, firstWhole) - 1
-        entries.push({
-          kind: 'gap',
-          from: gapFrom,
-          to: gapTo,
-          language: languageLabel,
-        })
+      const crossGaps = buildMissingGapItems(
+        prevEdgeWhole,
+        firstWhole,
+        presentWholeChapters,
+        reportedMissingChapters,
+        reverse,
+        languageLabel,
+      )
+      for (const gap of crossGaps) {
+        if (gap.kind === 'gap') entries.push(gap)
       }
     }
 

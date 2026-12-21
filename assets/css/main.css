@@ -311,6 +311,9 @@
   }
 }
 @supports not selector(:popover-open) {
+  .koma-chapter-popover {
+    z-index: 50;
+  }
   .koma-chapter-popover:not(.\:popover-open) {
     display: none;
   }

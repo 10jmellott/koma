@@ -47,7 +47,7 @@
             ref="filterPopoverRef"
             :id="popoverId"
             popover="auto"
-            class="koma-chapter-popover"
+            :class="['koma-chapter-popover', filterOpen && !hasPopoverApi ? ':popover-open' : '']"
             :style="fallbackPopoverStyle"
             @toggle="handlePopoverToggle"
           >
@@ -59,49 +59,33 @@
               <span class="font-label text-label-sm text-on-surface-variant">Scanlation group</span>
               <div role="radiogroup" aria-label="Preferred scanlation group" class="flex flex-col gap-0.5">
                 <button
+                  v-for="(opt, idx) in groupOptions"
+                  :key="opt.id ?? '__auto__'"
+                  :ref="(el) => setRadioRef(el, idx)"
                   type="button"
                   role="radio"
-                  :aria-checked="preferredGroupId === null"
+                  :tabindex="idx === activeGroupIndex ? 0 : -1"
+                  :aria-checked="idx === activeGroupIndex"
                   class="w-full px-2.5 py-2 rounded-md flex items-center justify-between gap-2 text-left font-label text-label-sm active:scale-[0.98] transition-all duration-state-change focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                   :class="
-                    preferredGroupId === null
+                    idx === activeGroupIndex
                       ? 'bg-primary/15 text-primary'
                       : 'text-on-surface'
                   "
-                  @click="handleSelectGroup(null, null)"
+                  @click="handleSelectGroup(opt.id, opt.id ? opt.name : null, true)"
+                  @keydown="handleRadioKeydown($event, idx)"
                 >
-                  <span class="truncate">Auto (Best available)</span>
-                  <KomaIcon
-                    v-if="preferredGroupId === null"
-                    name="check"
-                    size-class="text-[16px] shrink-0"
-                  />
-                </button>
-
-                <button
-                  v-for="group in availableGroups"
-                  :key="group.id"
-                  type="button"
-                  role="radio"
-                  :aria-checked="preferredGroupId === group.id"
-                  class="w-full px-2.5 py-2 rounded-md flex items-center justify-between gap-2 text-left font-label text-label-sm active:scale-[0.98] transition-all duration-state-change focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-                  :class="
-                    preferredGroupId === group.id
-                      ? 'bg-primary/15 text-primary'
-                      : 'text-on-surface'
-                  "
-                  @click="handleSelectGroup(group.id, group.name)"
-                >
-                  <span class="truncate">{{ group.name }}</span>
+                  <span class="truncate">{{ opt.name }}</span>
                   <span class="flex items-center gap-1.5 shrink-0">
                     <span
+                      v-if="opt.count !== null"
                       class="font-mono text-mono-sm tabular-nums"
-                      :class="preferredGroupId === group.id ? 'text-primary/90' : 'text-on-surface-variant'"
+                      :class="idx === activeGroupIndex ? 'text-primary/90' : 'text-on-surface-variant'"
                     >
-                      {{ group.count }}
+                      {{ opt.count }}
                     </span>
                     <KomaIcon
-                      v-if="preferredGroupId === group.id"
+                      v-if="idx === activeGroupIndex"
                       name="check"
                       size-class="text-[16px]"
                     />
@@ -620,6 +604,32 @@ const filterTriggerRef = ref<HTMLButtonElement | null>(null)
 const filterPopoverRef = ref<HTMLDivElement | null>(null)
 const filterOpen = ref(false)
 const fallbackPopoverStyle = ref<Record<string, string>>({})
+const radioButtonRefs = ref<Array<HTMLButtonElement | null>>([])
+
+const hasPopoverApi = computed(
+  () =>
+    import.meta.client &&
+    typeof HTMLElement !== 'undefined' &&
+    typeof HTMLElement.prototype.showPopover === 'function',
+)
+
+const groupOptions = computed(() => [
+  { id: null as string | null, name: 'Auto (Best available)', count: null as number | null },
+  ...props.availableGroups.map((g) => ({
+    id: g.id as string | null,
+    name: g.name,
+    count: g.count as number | null,
+  })),
+])
+
+const activeGroupIndex = computed(() => {
+  const idx = groupOptions.value.findIndex((o) => o.id === props.preferredGroupId)
+  return idx >= 0 ? idx : 0
+})
+
+function setRadioRef(el: unknown, idx: number) {
+  radioButtonRefs.value[idx] = el instanceof HTMLButtonElement ? el : null
+}
 
 const filterTriggerAriaLabel = computed(() => {
   const group = props.preferredGroupName || 'Auto'
@@ -682,7 +692,7 @@ function supportsImplicitAnchor(): boolean {
 }
 
 function positionPopoverFallback() {
-  if (supportsAnchorPositioning() && supportsImplicitAnchor()) {
+  if (hasPopoverApi.value && supportsAnchorPositioning() && supportsImplicitAnchor()) {
     fallbackPopoverStyle.value = {}
     return
   }
@@ -710,26 +720,46 @@ function positionPopoverFallback() {
   }
 }
 
-function closePopover() {
+function detachFallbackListeners() {
+  if (!import.meta.client) return
+  document.removeEventListener('pointerdown', handleFallbackOutsidePointer, true)
+  document.removeEventListener('keydown', handleFallbackEscape)
+}
+
+function handleFallbackOutsidePointer(event: Event) {
+  const target = event.target as Node | null
+  if (!target) return
+  if (filterPopoverRef.value?.contains(target) || filterTriggerRef.value?.contains(target)) return
+  closePopover()
+}
+
+function handleFallbackEscape(event: KeyboardEvent) {
+  if (event.key !== 'Escape') return
+  closePopover(true)
+}
+
+function closePopover(restoreFocus = false) {
   const popover = filterPopoverRef.value
-  if (!popover) return
-  if (typeof popover.hidePopover === 'function') {
+  if (popover && hasPopoverApi.value && typeof popover.hidePopover === 'function') {
     try {
       popover.hidePopover()
-      return
     } catch {
       // Ignore if already closed
     }
   }
   filterOpen.value = false
+  detachFallbackListeners()
+  if (restoreFocus) {
+    filterTriggerRef.value?.focus()
+  }
 }
 
 function handleFilterTriggerClick() {
   // Native invoker commands handle toggling when supported
-  if (supportsInvokerCommands()) return
+  if (hasPopoverApi.value && supportsInvokerCommands()) return
   const popover = filterPopoverRef.value
   if (!popover) return
-  if (typeof popover.togglePopover === 'function') {
+  if (hasPopoverApi.value && typeof popover.togglePopover === 'function') {
     try {
       ;(popover as HTMLElement & { togglePopover: (opts?: { source?: HTMLElement }) => void }).togglePopover(
         filterTriggerRef.value ? { source: filterTriggerRef.value } : undefined,
@@ -737,8 +767,20 @@ function handleFilterTriggerClick() {
     } catch {
       popover.togglePopover()
     }
+    return
+  }
+
+  // Fallback path when the native Popover API is unavailable
+  const nextOpen = !filterOpen.value
+  filterOpen.value = nextOpen
+  if (nextOpen) {
+    nextTick(() => {
+      positionPopoverFallback()
+      document.addEventListener('pointerdown', handleFallbackOutsidePointer, true)
+      document.addEventListener('keydown', handleFallbackEscape)
+    })
   } else {
-    filterOpen.value = !filterOpen.value
+    detachFallbackListeners()
   }
 }
 
@@ -751,8 +793,43 @@ function handlePopoverToggle(event: Event) {
   }
 }
 
-function handleSelectGroup(groupId: string | null, groupName: string | null) {
+function handleSelectGroup(groupId: string | null, groupName: string | null, shouldClose = true) {
   emit('select-group', groupId, groupName)
-  closePopover()
+  if (shouldClose) {
+    closePopover(true)
+  }
 }
+
+function handleRadioKeydown(event: KeyboardEvent, currentIdx: number) {
+  const total = groupOptions.value.length
+  if (!total) return
+
+  let nextIdx: number | null = null
+  if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+    nextIdx = (currentIdx + 1) % total
+  } else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+    nextIdx = (currentIdx - 1 + total) % total
+  } else if (event.key === 'Home') {
+    nextIdx = 0
+  } else if (event.key === 'End') {
+    nextIdx = total - 1
+  } else if (event.key === 'Escape') {
+    event.preventDefault()
+    closePopover(true)
+    return
+  }
+
+  if (nextIdx === null) return
+  event.preventDefault()
+  const option = groupOptions.value[nextIdx]
+  if (!option) return
+  handleSelectGroup(option.id, option.id ? option.name : null, false)
+  nextTick(() => {
+    radioButtonRefs.value[nextIdx!]?.focus()
+  })
+}
+
+onBeforeUnmount(() => {
+  detachFallbackListeners()
+})
 </script>
