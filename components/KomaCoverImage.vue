@@ -20,7 +20,7 @@
       decoding="async"
       referrerpolicy="no-referrer"
       class="w-full h-full object-cover transition-all duration-300 ease-surface-enter"
-      :class="loaded ? 'opacity-100 scale-100 group-hover:scale-[1.04]' : 'opacity-0 scale-[1.03]'"
+      :class="loaded ? 'opacity-100 scale-100' : 'opacity-0 scale-[1.03]'"
       @load="loaded = true"
       @error="handleImageError"
     >

@@ -5,14 +5,14 @@
         <NuxtLink
           to="/downloads"
           aria-label="Offline downloads"
-          class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:bg-surface-container active:scale-95 transition-all duration-state-change ease-state-change"
+          class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low text-on-surface border border-outline-variant active:scale-95 transition-all duration-state-change ease-state-change"
         >
           <KomaIcon name="download_for_offline" size-class="text-title-md" />
         </NuxtLink>
         <NuxtLink
           to="/insights"
           aria-label="Private reading insights"
-          class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:bg-surface-container active:scale-95 transition-all duration-state-change ease-state-change"
+          class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low text-on-surface border border-outline-variant active:scale-95 transition-all duration-state-change ease-state-change"
         >
           <KomaIcon name="bar_chart" size-class="text-title-md" />
         </NuxtLink>
@@ -44,7 +44,7 @@
             <template #action>
               <NuxtLink
                 to="/search"
-                class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container transition-colors duration-state-change"
+                class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm transition-colors duration-state-change"
               >
                 Browse catalog
               </NuxtLink>
@@ -56,7 +56,7 @@
               v-for="(item, idx) in paginatedRecentList"
               :key="item.mangaId"
               :style="{ '--stagger-index': idx }"
-              class="stagger-item group koma-card-hover rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-sm pr-gutter-md hover:bg-surface-container-low hover:border-outline/60"
+              class="stagger-item group koma-card-hover rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-sm pr-gutter-md"
             >
               <NuxtLink
                 :to="`/manga/${item.mangaId}`"
@@ -69,7 +69,7 @@
                 />
                 <div class="py-gutter-sm flex flex-col justify-between gap-gutter-xs min-w-0 flex-1">
                   <div class="flex flex-col gap-gutter-xs min-w-0">
-                    <h3 class="font-title text-title-sm text-on-surface line-clamp-2 group-hover:text-primary transition-colors duration-state-change">
+                    <h3 class="font-title text-title-sm text-on-surface line-clamp-2 transition-colors duration-state-change">
                       {{ item.mangaTitle }}
                     </h3>
                     <span class="font-body text-body-sm text-on-surface-variant truncate">
@@ -93,7 +93,7 @@
               <div class="py-gutter-sm self-center flex flex-col items-end gap-gutter-xs shrink-0">
                 <NuxtLink
                   :to="`/read/${item.chapterId}`"
-                  class="inline-flex items-center rounded-full bg-primary border border-primary text-on-primary px-gutter-sm py-1 font-label text-label-sm hover:bg-primary-container hover:border-primary-container active:scale-95 transition-all duration-state-change"
+                  class="inline-flex items-center rounded-full bg-primary border border-primary text-on-primary px-gutter-sm py-1 font-label text-label-sm active:scale-95 transition-all duration-state-change"
                   @click="setActiveReaderMangaId(item.mangaId)"
                 >
                   Resume
@@ -197,7 +197,7 @@
               <template #action>
                 <NuxtLink
                   to="/search"
-                  class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container transition-colors duration-state-change"
+                  class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm transition-colors duration-state-change"
                 >
                   Browse catalog
                 </NuxtLink>
@@ -261,11 +261,11 @@
             <button
               type="button"
               :disabled="loadingUpdates"
-              class="group inline-flex items-center gap-gutter-xs rounded-full bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-xs font-label text-label-sm text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-state-change disabled:opacity-50"
+              class="group inline-flex items-center gap-gutter-xs rounded-full bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-xs font-label text-label-sm text-on-surface active:scale-95 transition-all duration-state-change disabled:opacity-50"
               @click="loadUpdates(true)"
             >
               <KomaSpinner v-if="loadingUpdates" size="sm" class="text-primary" />
-              <KomaIcon v-else name="refresh" size-class="text-body-sm transition-transform duration-surface-enter group-hover:rotate-180" />
+              <KomaIcon v-else name="refresh" size-class="text-body-sm transition-transform duration-surface-enter" />
               <span>Refresh</span>
             </button>
           </div>
@@ -279,7 +279,7 @@
             <template #action>
               <NuxtLink
                 to="/search"
-                class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container transition-colors duration-state-change"
+                class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm transition-colors duration-state-change"
               >
                 Browse catalog
               </NuxtLink>
@@ -304,7 +304,7 @@
             <template #action>
               <button
                 type="button"
-                class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container"
+                class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm"
                 @click="loadUpdates(true)"
               >
                 Retry
@@ -321,7 +321,7 @@
             <template #action>
               <button
                 type="button"
-                class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container"
+                class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm"
                 @click="loadUpdates(true)"
               >
                 Check again
@@ -343,7 +343,7 @@
                   :key="item.mangaId"
                   :to="`/manga/${item.mangaId}`"
                   :style="{ '--stagger-index': idx }"
-                  class="stagger-item group koma-card-hover rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-md pr-gutter-md hover:bg-surface-container-low hover:border-outline/60"
+                  class="stagger-item group koma-card-hover rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-md pr-gutter-md"
                 >
                   <div class="flex items-stretch gap-gutter-md min-w-0 flex-1">
                     <KomaCoverImage
@@ -352,7 +352,7 @@
                       container-class="w-20 min-h-[112px] border-r border-outline-variant"
                     />
                     <div class="py-gutter-sm flex flex-col justify-center gap-gutter-xs min-w-0 flex-1">
-                      <span class="font-title text-title-sm text-on-surface line-clamp-2 group-hover:text-primary transition-colors duration-state-change">
+                      <span class="font-title text-title-sm text-on-surface line-clamp-2 transition-colors duration-state-change">
                         {{ item.mangaTitle }}
                       </span>
                       <span class="font-body text-body-sm text-on-surface-variant truncate">

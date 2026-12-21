@@ -1,7 +1,7 @@
 <template>
   <NuxtLink
     :to="to"
-    class="group koma-card-hover rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-md pr-gutter-md hover:bg-surface-container-low hover:border-outline/60"
+    class="group koma-card-hover rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-md pr-gutter-md"
   >
     <div class="flex items-stretch gap-gutter-md min-w-0 flex-1">
       <KomaCoverImage
@@ -13,7 +13,7 @@
       <div class="py-gutter-sm flex flex-col justify-between gap-gutter-xs min-w-0 flex-1">
         <div class="flex flex-col gap-gutter-xs min-w-0">
           <div class="flex items-start justify-between gap-gutter-sm">
-            <h3 class="font-title text-title-sm text-on-surface line-clamp-2 group-hover:text-primary transition-colors duration-state-change min-w-0">
+            <h3 class="font-title text-title-sm text-on-surface line-clamp-2 transition-colors duration-state-change min-w-0">
               {{ title }}
             </h3>
             <slot name="top-right" />

@@ -9,10 +9,10 @@
           v-if="showBack"
           type="button"
           :aria-label="backLabel"
-          class="group inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low text-on-surface border border-outline-variant hover:bg-surface-container active:scale-90 transition-all duration-state-change ease-state-change shrink-0"
+          class="group inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low text-on-surface border border-outline-variant active:scale-90 transition-all duration-state-change ease-state-change shrink-0"
           @click="handleBack"
         >
-          <KomaIcon name="arrow_back" size-class="text-title-md transition-transform duration-state-change group-hover:-translate-x-0.5" />
+          <KomaIcon name="arrow_back" size-class="text-title-md transition-transform duration-state-change" />
         </button>
 
         <NuxtLink
@@ -21,7 +21,7 @@
           aria-label="Koma home"
         >
           <KomaLogo size="md" />
-          <span class="font-headline text-headline-md text-on-surface tracking-tight leading-none group-hover:text-primary transition-colors duration-state-change">
+          <span class="font-headline text-headline-md text-on-surface tracking-tight leading-none transition-colors duration-state-change">
             Koma
           </span>
         </NuxtLink>
@@ -37,10 +37,10 @@
           :class="
             route.path === '/settings'
               ? 'bg-secondary-container text-on-secondary-container border-outline-variant'
-              : 'bg-surface-container-low text-on-surface border-outline-variant hover:bg-surface-container'
+              : 'bg-surface-container-low text-on-surface border-outline-variant'
           "
         >
-          <KomaIcon name="tune" size-class="text-title-md transition-transform duration-surface-enter ease-spring group-hover:rotate-45" />
+          <KomaIcon name="tune" size-class="text-title-md transition-transform duration-surface-enter ease-spring" />
         </NuxtLink>
       </div>
     </header>

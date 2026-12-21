@@ -490,14 +490,14 @@
                   v-if="prevChapter"
                   :to="`/read/${prevChapter.id}`"
                   replace
-                  class="font-label text-label-sm hover:underline whitespace-nowrap"
+                  class="font-label text-label-sm whitespace-nowrap"
                   :class="hudMutedClass"
                 >
                   Prev Ch. {{ prevChapter.chapter || '' }}
                 </NuxtLink>
                 <button
                   type="button"
-                  class="font-label text-label-sm hover:underline whitespace-nowrap"
+                  class="font-label text-label-sm whitespace-nowrap"
                   :class="hudMutedClass"
                   @click="retryPage(currentPage - 1)"
                 >
@@ -507,7 +507,7 @@
                   v-if="nextChapter && currentPage >= pageUrls.length"
                   :to="`/read/${nextChapter.id}`"
                   replace
-                  class="font-label text-label-sm hover:underline whitespace-nowrap"
+                  class="font-label text-label-sm whitespace-nowrap"
                   :class="hudAccentClass"
                   @click="onNextChapterNavigate"
                 >
@@ -548,7 +548,7 @@
                 v-if="prevChapter"
                 :to="`/read/${prevChapter.id}`"
                 replace
-                class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm hover:opacity-90 active:scale-95 transition-all duration-state-change shrink-0 whitespace-nowrap"
+                class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm active:scale-95 transition-all duration-state-change shrink-0 whitespace-nowrap"
                 :class="hudPillClass"
               >
                 Prev Ch. {{ prevChapter.chapter || '' }}
@@ -563,7 +563,7 @@
                 v-if="nextChapter"
                 :to="`/read/${nextChapter.id}`"
                 replace
-                class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm hover:opacity-90 active:scale-95 transition-all duration-state-change shrink-0 whitespace-nowrap"
+                class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm active:scale-95 transition-all duration-state-change shrink-0 whitespace-nowrap"
                 :class="hudActiveBtnClass"
                 @click="onNextChapterNavigate"
               >
@@ -572,7 +572,7 @@
               <NuxtLink
                 v-else-if="mangaId"
                 :to="`/manga/${mangaId}`"
-                class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm hover:opacity-90 active:scale-95 transition-all duration-state-change shrink-0 whitespace-nowrap"
+                class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm active:scale-95 transition-all duration-state-change shrink-0 whitespace-nowrap"
                 :class="hudActiveBtnClass"
               >
                 Series
@@ -743,8 +743,8 @@ const hudMutedClass = computed(() =>
 const hudAccentClass = computed(() => (isDarkCanvas.value ? 'text-[#A0CAFC]' : 'text-primary'))
 const hudBtnClass = computed(() =>
   isDarkCanvas.value
-    ? 'bg-[#1E2023] border border-transparent text-[#E2E2E6] hover:bg-[#282A2D]'
-    : 'bg-surface-container border border-transparent text-on-surface hover:bg-surface-container-high',
+    ? 'bg-[#1E2023] border border-transparent text-[#E2E2E6]'
+    : 'bg-surface-container border border-transparent text-on-surface',
 )
 const hudActiveBtnClass = computed(() =>
   isDarkCanvas.value
@@ -753,8 +753,8 @@ const hudActiveBtnClass = computed(() =>
 )
 const hudPillClass = computed(() =>
   isDarkCanvas.value
-    ? 'bg-[#1E2023] border border-[#42474F] text-[#E2E2E6] hover:bg-[#282A2D]'
-    : 'bg-surface-container border border-outline-variant text-on-surface hover:bg-surface-container-high',
+    ? 'bg-[#1E2023] border border-[#42474F] text-[#E2E2E6]'
+    : 'bg-surface-container border border-outline-variant text-on-surface',
 )
 const hudAccentPillClass = computed(() =>
   isDarkCanvas.value

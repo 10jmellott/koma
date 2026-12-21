@@ -11,7 +11,7 @@
       <template #actions>
         <button
           type="button"
-          class="rounded-full bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-xs font-label text-label-sm text-on-surface hover:bg-surface-container active:scale-95 transition-all duration-state-change"
+          class="rounded-full bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-xs font-label text-label-sm text-on-surface active:scale-95 transition-all duration-state-change"
           @click="togglePause"
         >
           {{ isPaused ? 'Resume' : 'Pause' }}
@@ -31,7 +31,7 @@
           </h2>
           <button
             type="button"
-            class="font-label text-label-sm text-primary hover:underline"
+            class="font-label text-label-sm text-primary"
             @click="handleClearRead"
           >
             {{ clearFeedback || 'Clear read chapters' }}
@@ -141,7 +141,7 @@
                   <button
                     type="button"
                     aria-label="Cancel download"
-                    class="inline-flex items-center justify-center w-6 h-6 rounded-full text-on-surface-variant hover:bg-surface-container active:scale-90 transition-all duration-state-change"
+                    class="inline-flex items-center justify-center w-6 h-6 rounded-full text-on-surface-variant active:scale-90 transition-all duration-state-change"
                     @click="cancelJob(job.chapterId)"
                   >
                     <KomaIcon name="close" size-class="text-body-sm" />
@@ -177,7 +177,7 @@
           <template #action>
             <NuxtLink
               to="/"
-              class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-primary-container hover:border-primary-container"
+              class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm"
             >
               Find a chapter to cache
             </NuxtLink>
@@ -189,7 +189,7 @@
             v-for="(group, idx) in cachedSeriesGroups"
             :key="group.mangaId"
             :style="{ '--stagger-index': idx }"
-            class="stagger-item group koma-card-hover rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-md pr-gutter-md hover:bg-surface-container-low hover:border-outline/60"
+            class="stagger-item group koma-card-hover rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-md pr-gutter-md"
           >
             <NuxtLink
               :to="`/read/${group.latestChapterId}`"
@@ -202,7 +202,7 @@
                 container-class="w-20 min-h-[112px] border-r border-outline-variant"
               />
               <div class="py-gutter-sm flex flex-col justify-center gap-gutter-xs min-w-0">
-                <h3 class="font-title text-title-sm text-on-surface line-clamp-2 group-hover:text-primary transition-colors duration-state-change">
+                <h3 class="font-title text-title-sm text-on-surface line-clamp-2 transition-colors duration-state-change">
                   {{ group.mangaTitle }}
                 </h3>
                 <span class="font-body text-body-sm text-on-surface-variant">
@@ -222,7 +222,7 @@
               <button
                 type="button"
                 aria-label="Remove cached series"
-                class="inline-flex items-center justify-center w-8 h-8 rounded-full text-on-surface-variant hover:bg-error-container hover:text-on-error-container active:scale-90 transition-all duration-state-change"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-full text-on-surface-variant active:scale-90 transition-all duration-state-change"
                 @click="removeSeriesCache(group.mangaId)"
               >
                 <KomaIcon name="delete_outline" size-class="text-title-sm" />
