@@ -20,7 +20,8 @@ const SPLASH_SELECTOR = '[data-koma-splash]'
 const UPDATE_CHECK_GRACE_MS = 800
 // How long the splash may hold while a newly found version downloads.
 const INSTALL_WAIT_MS = 8000
-// Safety net if the new worker never takes control after skip-waiting.
+// Safety net if the new worker never takes control after skip-waiting: reload ourselves
+// (still behind the splash) rather than handing back an app that could reload later.
 const APPLY_TIMEOUT_MS = 8000
 // Mid-session updates apply on resume only after the app was backgrounded this long.
 const RESUME_APPLY_AFTER_MS = 15 * 60 * 1000
@@ -42,14 +43,32 @@ export default defineNuxtPlugin({
   setup(nuxtApp) {
     const pwa = (nuxtApp as unknown as { $pwa?: PwaState }).$pwa
     const sw = 'serviceWorker' in navigator ? navigator.serviceWorker : undefined
+    // Shared with useOfflineDownloads; that queue is in-memory only, so a reload would drop it.
+    const downloadQueue = useState<unknown[]>('koma:downloadQueue', () => [])
 
     let applying = false
+    let splashVisible = true
     let hideTimer: ReturnType<typeof setTimeout> | undefined
 
     const splashEl = () => document.querySelector<HTMLElement>(SPLASH_SELECTOR)
+    const appRoot = () => document.getElementById('__nuxt')
+
+    // While the splash is up, keep the app underneath from taking focus or key input
+    // (e.g. the reader's arrow-key paging on a resume update).
+    const setAppInteractive = (interactive: boolean) => {
+      splashVisible = !interactive
+      appRoot()?.toggleAttribute('inert', !interactive)
+    }
+    window.addEventListener('keydown', (event) => {
+      if (!splashVisible) return
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }, { capture: true })
+    setAppInteractive(false)
 
     const hideSplash = () => {
       if (applying) return
+      setAppInteractive(true)
       const el = splashEl()
       if (!el) return
       el.classList.add('is-hidden')
@@ -60,6 +79,7 @@ export default defineNuxtPlugin({
     }
 
     const showSplash = () => {
+      setAppInteractive(false)
       const el = splashEl()
       if (!el) return
       clearTimeout(hideTimer)
@@ -81,10 +101,7 @@ export default defineNuxtPlugin({
       applying = true
       // Posts SKIP_WAITING; the plugin reloads the page once the new worker controls it.
       pwa.updateServiceWorker(true).catch(() => {})
-      setTimeout(() => {
-        applying = false
-        hideSplash()
-      }, APPLY_TIMEOUT_MS)
+      setTimeout(() => window.location.reload(), APPLY_TIMEOUT_MS)
       return true
     }
 
@@ -139,7 +156,12 @@ export default defineNuxtPlugin({
         hiddenAt = Date.now()
         return
       }
-      if (pwa?.needRefresh && hiddenAt && Date.now() - hiddenAt >= RESUME_APPLY_AFTER_MS) {
+      if (
+        pwa?.needRefresh
+        && hiddenAt
+        && Date.now() - hiddenAt >= RESUME_APPLY_AFTER_MS
+        && downloadQueue.value.length === 0
+      ) {
         applyUpdate()
       }
     })

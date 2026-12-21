@@ -13,6 +13,14 @@
   }
   html.dark .koma-splash { background: #111316; }
   .koma-splash.is-hidden { opacity: 0; pointer-events: none; }
+  .koma-splash__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
   .koma-splash__logo {
     width: 72px;
     height: 72px;
@@ -42,9 +50,10 @@
     100% { transform: translateX(250%); }
   }
 </style>
-<div class="koma-splash" data-koma-splash>
+<div class="koma-splash" data-koma-splash role="status" aria-live="polite">
   <img class="koma-splash__logo" alt="" aria-hidden="true">
   <div class="koma-splash__bar" aria-hidden="true"></div>
+  <span class="koma-splash__sr">Loading Koma</span>
 </div>
 <script>
   // Static HTML can't know the deploy baseURL, so borrow the already-resolved
