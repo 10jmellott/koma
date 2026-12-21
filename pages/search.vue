@@ -826,7 +826,11 @@ onMounted(async () => {
       const seededExcluded = allTags.value
         .filter((t) => excSet.has(t.name.toLowerCase()) && !includedTagIds.value.includes(t.id))
         .map((t) => t.id)
-      excludedTagIds.value = Array.from(new Set([...excludedTagIds.value, ...seededExcluded]))
+      const nextExcluded = Array.from(new Set([...excludedTagIds.value, ...seededExcluded]))
+      if (nextExcluded.length !== excludedTagIds.value.length) {
+        excludedTagIds.value = nextExcluded
+        needsFreshSearch = true
+      }
     }
   }
 
