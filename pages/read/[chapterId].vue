@@ -152,7 +152,6 @@
               class="block transition-all duration-surface-enter"
               :class="[
                 pageFitImgClass,
-                settings.autoCropMargins ? 'scale-[1.03]' : '',
                 loadedPages.has(idx) ? 'opacity-100' : 'opacity-0',
               ]"
               @load="onPageLoaded(idx)"
@@ -245,7 +244,6 @@
                   class="block transition-all duration-surface-enter ease-surface-enter"
                   :class="[
                     pageFitImgClass,
-                    settings.autoCropMargins ? 'scale-[1.03]' : '',
                     loadedPages.has(idx) ? 'opacity-100' : 'opacity-0',
                   ]"
                   @load="onPageLoaded(idx)"
@@ -366,23 +364,8 @@
               </div>
             </div>
 
-            <!-- Spread & Margins -->
+            <!-- Spread & Data Saver -->
             <div class="flex flex-col divide-y" :class="hudDivideClass">
-              <div class="py-gutter-xs flex items-center justify-between gap-gutter-sm">
-                <div class="flex flex-col">
-                  <span class="font-label text-label-lg" :class="hudTextClass">Auto-crop white margins</span>
-                  <span class="font-body text-body-sm" :class="hudMutedClass">Trim scanner borders automatically</span>
-                </div>
-                <button
-                  type="button"
-                  class="rounded-full border px-gutter-sm py-0.5 font-mono text-mono-sm transition-colors duration-state-change"
-                  :class="settings.autoCropMargins ? hudAccentPillClass : hudPillClass"
-                  @click="updateSetting('autoCropMargins', !settings.autoCropMargins)"
-                >
-                  {{ settings.autoCropMargins ? 'ON' : 'OFF' }}
-                </button>
-              </div>
-
               <div v-if="!isVertical" class="py-gutter-xs flex items-center justify-between gap-gutter-sm">
                 <div class="flex flex-col">
                   <span class="font-label text-label-lg" :class="hudTextClass">Double-page spread (Tablet)</span>
