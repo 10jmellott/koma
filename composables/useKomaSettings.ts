@@ -219,19 +219,6 @@ export function useKomaSettings() {
     persist('Tags · Updated')
   }
 
-  function toggleExcludedTag(tagName: string) {
-    const key = tagName.toLowerCase()
-    const isExc = settings.value.excludedTagNames.some((t) => t.toLowerCase() === key)
-    const prefWithout = settings.value.preferredTagNames.filter((t) => t.toLowerCase() !== key)
-    const excWithout = settings.value.excludedTagNames.filter((t) => t.toLowerCase() !== key)
-    settings.value = {
-      ...settings.value,
-      preferredTagNames: isExc ? settings.value.preferredTagNames : prefWithout,
-      excludedTagNames: isExc ? excWithout : [...excWithout, tagName],
-    }
-    persist('Tags · Updated')
-  }
-
   function cycleTagPreference(tagName: string) {
     const key = tagName.toLowerCase()
     const currentState = getTagPreferenceState(tagName)
@@ -275,7 +262,6 @@ export function useKomaSettings() {
     toggleContentRating,
     getTagPreferenceState,
     togglePreferredTag,
-    toggleExcludedTag,
     cycleTagPreference,
     resetDefaults,
   }

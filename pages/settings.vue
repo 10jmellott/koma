@@ -219,22 +219,24 @@
             </div>
           </div>
 
-          <!-- Content Warnings -->
+          <!-- All Themes & Content -->
           <div class="flex flex-col gap-gutter-xs border-t border-outline-variant pt-gutter-sm">
-            <span class="font-label text-label-lg text-on-surface">Content warnings</span>
-            <span class="font-body text-body-sm text-on-surface-variant">
-              Muted tags stay hidden from discovery rails unless explicitly searched
-            </span>
-            <div class="pt-gutter-xs flex flex-wrap gap-gutter-xs" role="group" aria-label="Muted content warnings">
+            <div class="flex items-baseline justify-between">
+              <span class="font-label text-label-lg text-on-surface">Themes &amp; content</span>
+              <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                {{ themeContentOptions.length }}
+              </span>
+            </div>
+            <div class="pt-gutter-xs flex flex-wrap gap-gutter-xs" role="group" aria-label="Theme and content preferences">
               <KomaChip
-                v-for="tag in contentWarningOptions"
+                v-for="tag in themeContentOptions"
                 :key="tag"
                 interactive
-                :active="tagState(tag) === 'excluded'"
-                :variant="tagState(tag) === 'excluded' ? 'exclude' : 'default'"
-                @click="toggleExcludedTag(tag)"
+                :active="tagState(tag) !== 'none'"
+                :variant="tagChipVariant(tag)"
+                @click="cycleTagPreference(tag)"
               >
-                <span>{{ tag }}</span>
+                <span>{{ tagStatePrefix(tag) }}{{ tag }}</span>
                 <KomaIcon
                   v-if="tagState(tag) === 'excluded'"
                   name="block"
@@ -523,7 +525,7 @@ import type { ContentRating } from '~/types/mangadex'
 import type { DeviceCacheType } from '~/composables/useDeviceCache'
 import type { PageFitMode, ReaderMode, SearchSortKey, ThemeMode } from '~/composables/useKomaSettings'
 import { formatBytes, formatLanguageCode, pickLocalized } from '~/utils/format'
-import { FALLBACK_CONTENT_TAGS, FALLBACK_FORMATS, FALLBACK_GENRES } from '~/utils/tags'
+import { FALLBACK_FORMATS, FALLBACK_GENRES, FALLBACK_THEMES_AND_CONTENT } from '~/utils/tags'
 
 useHead({
   title: 'Koma — Settings',
@@ -538,7 +540,6 @@ const {
   updateSetting,
   toggleContentRating,
   getTagPreferenceState,
-  toggleExcludedTag,
   cycleTagPreference,
   resetDefaults,
 } = useKomaSettings()
@@ -617,7 +618,7 @@ const ratingOptions: Array<{ value: ContentRating; label: string }> = [
 
 const genreOptions = ref<string[]>([...FALLBACK_GENRES])
 const formatOptions = ref<string[]>([...FALLBACK_FORMATS])
-const contentWarningOptions = ref<string[]>([...FALLBACK_CONTENT_TAGS])
+const themeContentOptions = ref<string[]>([...FALLBACK_THEMES_AND_CONTENT])
 const languages = ['en', 'es', 'fr', 'pt-br', 'ja']
 
 function tagState(tag: string): 'preferred' | 'excluded' | 'none' {
@@ -652,17 +653,15 @@ onMounted(async () => {
       .map((t) => pickLocalized(t.attributes.name, 'en'))
       .filter(Boolean)
       .sort((a, b) => a.localeCompare(b))
-    const contentTags = rawTags
-      .filter((t) => t.attributes.group === 'content')
+    const themesAndContent = rawTags
+      .filter((t) => t.attributes.group === 'theme' || t.attributes.group === 'content')
       .map((t) => pickLocalized(t.attributes.name, 'en'))
       .filter(Boolean)
       .sort((a, b) => a.localeCompare(b))
 
     if (genres.length) genreOptions.value = genres
     if (formats.length) formatOptions.value = formats
-    if (contentTags.length) {
-      contentWarningOptions.value = Array.from(new Set([...contentTags, 'Harem']))
-    }
+    if (themesAndContent.length) themeContentOptions.value = themesAndContent
   } catch {
     // Fallback lists are already populated
   }
