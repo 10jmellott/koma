@@ -177,6 +177,9 @@
           >
             <span class="font-body text-body-sm text-on-surface-variant">
               Tracking {{ shelfMangaIds.length }} series on your shelf
+              <template v-if="libraryState.uncheckedCount && !loadingUpdates">
+                · {{ libraryState.uncheckedCount }} couldn't be checked
+              </template>
             </span>
             <button
               type="button"
@@ -235,7 +238,7 @@
           <KomaEmptyState
             v-else-if="!mergedUpdates.length"
             icon="done_all"
-            title="You're all caught up"
+            :title="libraryState.uncheckedCount ? 'No new chapters found' : 'You\'re all caught up'"
             :description="`No unread new chapters across the ${shelfMangaIds.length} series on your shelf.`"
           >
             <template #action>
@@ -361,6 +364,8 @@ interface LibraryPageState {
   updatesPage: number
   shelfFeeds: Record<string, FetchedMangaFeed>
   loadedUpdatesKey: string
+  updatesRequestId: number
+  uncheckedCount: number
 }
 
 const libraryState = useState<LibraryPageState>('koma:libraryPageState', () => ({
@@ -370,6 +375,8 @@ const libraryState = useState<LibraryPageState>('koma:libraryPageState', () => (
   updatesPage: 1,
   shelfFeeds: {},
   loadedUpdatesKey: '',
+  updatesRequestId: 0,
+  uncheckedCount: 0,
 }))
 
 const activeTab = computed({
@@ -396,7 +403,7 @@ const shelfPage = computed({
 })
 
 const updatesPage = computed({
-  get: () => libraryState.value.updatesPage,
+  get: () => Math.min(libraryState.value.updatesPage, Math.max(1, Math.ceil(mergedUpdates.value.length / updatesPageSize))),
   set: (val: number) => {
     libraryState.value.updatesPage = val
   },
@@ -599,6 +606,8 @@ const groupedUpdates = computed(() => {
 
 async function loadUpdates(force = false) {
   if (!shelfMangaIds.value.length) {
+    libraryState.value.updatesRequestId += 1
+    libraryState.value.uncheckedCount = 0
     libraryState.value.shelfFeeds = {}
     libraryState.value.loadedUpdatesKey = currentUpdatesKey.value
     loadingUpdates.value = false
@@ -612,18 +621,33 @@ async function loadUpdates(force = false) {
   loadingUpdates.value = true
   updatesError.value = ''
   const reqKey = currentUpdatesKey.value
+  // Shared across page instances so a slow, superseded check can't overwrite a newer one
+  const requestId = ++libraryState.value.updatesRequestId
+  const isCurrent = () => libraryState.value.updatesRequestId === requestId
   try {
-    const feeds = await fetchShelfFeeds({
-      mangaIds: shelfMangaIds.value,
+    const mangaIds = [...shelfMangaIds.value]
+    const request = {
+      byPublishDateIds: new Set(mangaIds.filter((id) => getMangaReadBaseline(id).highestNumericChapter === null)),
       translatedLanguage: settings.value.chapterLanguage,
       perMangaLimit: 100,
-    })
+    }
+    const feeds = await fetchShelfFeeds({ ...request, mangaIds })
+    const failedIds = mangaIds.filter((id) => !feeds[id])
+    if (failedIds.length && isCurrent()) {
+      Object.assign(feeds, await fetchShelfFeeds({ ...request, mangaIds: failedIds }))
+    }
+    if (!isCurrent()) return
+
+    const uncheckedCount = mangaIds.filter((id) => !feeds[id]).length
+    if (uncheckedCount === mangaIds.length) throw new Error('Unable to load latest updates.')
     libraryState.value.shelfFeeds = feeds
-    libraryState.value.loadedUpdatesKey = reqKey
+    libraryState.value.uncheckedCount = uncheckedCount
+    // An incomplete check isn't cached, so the next visit tries again
+    libraryState.value.loadedUpdatesKey = uncheckedCount ? '' : reqKey
   } catch (err: any) {
-    updatesError.value = err?.message || 'Unable to load latest updates.'
+    if (isCurrent()) updatesError.value = err?.message || 'Unable to load latest updates.'
   } finally {
-    loadingUpdates.value = false
+    if (isCurrent()) loadingUpdates.value = false
   }
 }
 

@@ -624,6 +624,7 @@ export function useMangaDex() {
       translatedLanguage?: string
       limit?: number
       offset?: number
+      orderBy?: 'chapter' | 'publishAt'
       orderDir?: 'asc' | 'desc'
       contentRatings?: ContentRating[]
       skipDeviceCache?: boolean
@@ -633,7 +634,7 @@ export function useMangaDex() {
     params.set('limit', String(opts?.limit ?? 100))
     params.set('offset', String(opts?.offset ?? 0))
     params.append('includes[]', 'scanlation_group')
-    params.set('order[chapter]', opts?.orderDir || 'desc')
+    params.set(`order[${opts?.orderBy ?? 'chapter'}]`, opts?.orderDir || 'desc')
     if (opts?.translatedLanguage) {
       params.append('translatedLanguage[]', opts.translatedLanguage)
     }
@@ -714,6 +715,8 @@ export function useMangaDex() {
 
   async function fetchShelfFeeds(opts: {
     mangaIds: string[]
+    // Series with no numbered baseline: new chapters are found by date, so fetch the latest published
+    byPublishDateIds?: Set<string>
     translatedLanguage?: string
     perMangaLimit?: number
   }): Promise<Record<string, { chapters: NormalizedChapter[]; total: number; manga?: NormalizedManga }>> {
@@ -740,6 +743,7 @@ export function useMangaDex() {
           fetchMangaFeed(mid, {
             translatedLanguage: lang,
             limit,
+            orderBy: opts.byPublishDateIds?.has(mid) ? 'publishAt' : 'chapter',
             orderDir: 'desc',
             contentRatings: allRatings,
             skipDeviceCache: true,
