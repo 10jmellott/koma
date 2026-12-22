@@ -717,17 +717,20 @@ export function useMangaDex() {
     mangaIds: string[]
     // Series with no numbered baseline: new chapters are found by date, so fetch the latest published
     byPublishDateIds?: Set<string>
+    isStale?: () => boolean
     translatedLanguage?: string
     perMangaLimit?: number
   }): Promise<Record<string, { chapters: NormalizedChapter[]; total: number; manga?: NormalizedManga }>> {
     const targets = Array.from(new Set(opts.mangaIds.filter(Boolean)))
     if (!targets.length) return {}
 
-    // Larger shelves load in sequential batches to limit concurrent MangaDex requests
+    // Larger shelves load in spaced batches to stay under MangaDex rate limits
     const batchSize = 24
     if (targets.length > batchSize) {
       const merged: Awaited<ReturnType<typeof fetchShelfFeeds>> = {}
       for (let i = 0; i < targets.length; i += batchSize) {
+        if (i > 0) await new Promise((resolve) => setTimeout(resolve, 1000))
+        if (opts.isStale?.()) break
         Object.assign(merged, await fetchShelfFeeds({ ...opts, mangaIds: targets.slice(i, i + batchSize) }))
       }
       return merged

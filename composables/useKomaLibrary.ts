@@ -184,6 +184,17 @@ export function useKomaLibrary() {
     return state.value.progress[mangaId] || null
   }
 
+  // Drops a manga from Recently Read. Chapters already marked read are kept.
+  function removeProgress(mangaId: string) {
+    delete state.value.progress[mangaId]
+    persist()
+  }
+
+  function restoreProgress(progress: ReadingProgress) {
+    state.value.progress[progress.mangaId] = progress
+    persist()
+  }
+
   function saveChapterScroll(payload: Omit<ChapterScrollState, 'updatedAt'>) {
     if (!payload.chapterId) return
     if (!state.value.chapterScroll) {
@@ -225,6 +236,16 @@ export function useKomaLibrary() {
 
   const shelfMangaIds = computed(() => allEntries.value.map((e) => e.mangaId))
 
+  const readChaptersByManga = computed(() => {
+    const byManga = new Map<string, ReadChapterRecord[]>()
+    for (const rec of Object.values(state.value.readChapters)) {
+      const records = byManga.get(rec.mangaId)
+      if (records) records.push(rec)
+      else byManga.set(rec.mangaId, [rec])
+    }
+    return byManga
+  })
+
   function getMangaReadBaseline(mangaId: string): {
     readChapterIds: Set<string>
     readChapterNumbers: Set<string>
@@ -253,8 +274,7 @@ export function useKomaLibrary() {
       lastReadAt = Math.max(lastReadAt, new Date(prog.updatedAt).getTime() || 0)
     }
 
-    for (const rec of Object.values(state.value.readChapters)) {
-      if (rec.mangaId !== mangaId) continue
+    for (const rec of readChaptersByManga.value.get(mangaId) ?? []) {
       readChapterIds.add(rec.chapterId)
       recordNumber(rec.chapterNumber)
       lastReadAt = Math.max(lastReadAt, new Date(rec.readAt).getTime() || 0)
@@ -400,6 +420,8 @@ export function useKomaLibrary() {
     markChapterRead,
     isChapterRead,
     getProgress,
+    removeProgress,
+    restoreProgress,
     getMangaReadBaseline,
     saveChapterScroll,
     getChapterScroll,

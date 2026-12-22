@@ -59,18 +59,18 @@
 
       <!-- Main Reading Canvas -->
       <main class="flex-1 flex flex-col justify-center relative">
-        <!-- Loading Chapter State -->
-        <div v-if="loading" class="px-page-margin py-section flex flex-col items-center justify-center gap-gutter-md">
+        <!-- Chapter Loader: stays up until the first page in view has image data, then fades off -->
+        <Transition name="reader-loader">
           <div
-            class="w-full aspect-[3/4] max-w-md rounded-sm border flex flex-col items-center justify-center gap-gutter-md relative overflow-hidden p-gutter-xl"
-            :class="skeletonBoxClass"
+            v-if="chapterLoaderVisible"
+            class="fixed inset-0 z-10 flex flex-col items-center justify-center gap-gutter-md pointer-events-none"
           >
-            <div class="absolute inset-0 animate-pulse bg-current opacity-[0.04] pointer-events-none" />
             <KomaSpinner size="lg" :class="hudAccentClass" />
-            <div class="w-1/2 h-2 rounded-full bg-current opacity-15 animate-pulse" />
             <span class="font-mono text-mono-sm tabular-nums opacity-75">Loading chapter pages…</span>
           </div>
-        </div>
+        </Transition>
+
+        <template v-if="loading" />
 
         <!-- External Chapter Notice -->
         <div v-else-if="chapter?.externalUrl" class="px-page-margin py-section">
@@ -115,8 +115,11 @@
         <!-- CONTINUOUS VERTICAL SCROLL MODE -->
         <div
           v-else-if="isVertical"
-          class="flex-1 flex flex-col px-0 transition-[padding-bottom] duration-surface-enter ease-surface-enter"
-          :class="settings.verticalPageGap === 'seamless' ? 'gap-0 pt-0' : 'gap-gutter-xs pt-gutter-xs'"
+          class="flex-1 flex flex-col px-0 transition-[padding-bottom,opacity] duration-surface-enter ease-surface-enter"
+          :class="[
+            settings.verticalPageGap === 'seamless' ? 'gap-0 pt-0' : 'gap-gutter-xs pt-gutter-xs',
+            chapterLoaderVisible ? 'opacity-0' : 'opacity-100',
+          ]"
           :style="verticalContainerStyle"
           @click="toggleHud"
         >
@@ -126,10 +129,7 @@
             :ref="(el) => setVerticalPageRef(el as HTMLElement | null, idx)"
             :data-page-index="idx"
             class="w-full overflow-hidden flex items-center justify-center relative"
-            :class="[
-              !loadedPages.has(idx) ? pageSkeletonBgClass : '',
-              !loadedPages.has(idx) && !failedPages.has(idx) ? 'min-h-[340px]' : '',
-            ]"
+            :class="!loadedPages.has(idx) && !failedPages.has(idx) ? 'min-h-[340px]' : ''"
           >
             <img
               v-if="!failedPages.has(idx) && resolvedPageUrls[idx]"
@@ -147,14 +147,12 @@
               @error="onPageError(idx)"
             >
 
-            <!-- Lazy Skeleton + Spinner Overlay -->
+            <!-- Per-page loader, once the chapter loader is gone -->
             <div
-              v-if="!loadedPages.has(idx) && !failedPages.has(idx)"
+              v-if="!chapterLoaderVisible && !loadedPages.has(idx) && !failedPages.has(idx)"
               class="absolute inset-0 flex flex-col items-center justify-center gap-gutter-sm p-gutter-xl"
             >
-              <div class="absolute inset-0 animate-pulse bg-current opacity-[0.04] pointer-events-none" />
               <KomaSpinner size="lg" :class="hudAccentClass" />
-              <div class="w-1/2 h-2 rounded-full bg-current opacity-15 animate-pulse" />
               <span class="font-mono text-mono-sm tabular-nums opacity-70">
                 Loading page {{ idx + 1 }} / {{ pageUrls.length }}…
               </span>
@@ -216,10 +214,7 @@
         >
           <div
             class="w-full relative overflow-hidden flex items-center justify-center min-h-[60vh]"
-            :class="[
-              displayedPagedIndices.some((idx) => !loadedPages.has(idx)) ? pageSkeletonBgClass : '',
-              isRtl && displayedPagedIndices.length > 1 ? 'flex-row-reverse' : 'flex-row',
-            ]"
+            :class="isRtl && displayedPagedIndices.length > 1 ? 'flex-row-reverse' : 'flex-row'"
             @click.stop="onPagedCanvasTap"
           >
             <template v-for="idx in displayedPagedIndices" :key="`${chapterId}-p-${idx}-${retryNonce[idx] || 0}`">
@@ -240,12 +235,10 @@
                 >
 
                 <div
-                  v-if="!loadedPages.has(idx) && !failedPages.has(idx)"
+                  v-if="!chapterLoaderVisible && !loadedPages.has(idx) && !failedPages.has(idx)"
                   class="absolute inset-0 flex flex-col items-center justify-center gap-gutter-sm p-gutter-xl"
                 >
-                  <div class="absolute inset-0 animate-pulse bg-current opacity-[0.04] pointer-events-none" />
                   <KomaSpinner size="lg" :class="hudAccentClass" />
-                  <div class="w-1/2 h-2 rounded-full bg-current opacity-15 animate-pulse" />
                   <span class="font-mono text-mono-sm tabular-nums opacity-70">
                     Loading page {{ idx + 1 }} / {{ pageUrls.length }}…
                   </span>
@@ -591,6 +584,7 @@ const settingsBtnRef = ref<HTMLButtonElement | null>(null)
 const topHudHeight = ref(0)
 const bottomHudHeight = ref(0)
 const loadedPages = ref<Set<number>>(new Set())
+const chapterRevealed = ref(false)
 const failedPages = ref<Set<number>>(new Set())
 const retryNonce = ref<Record<number, number>>({})
 const viewportWidth = ref(import.meta.client ? window.innerWidth : 390)
@@ -729,14 +723,6 @@ const hudAccentPillClass = computed(() =>
   isDarkCanvas.value
     ? 'bg-[#A0CAFC]/15 text-[#A0CAFC] border border-[#A0CAFC]/35'
     : 'bg-primary/15 text-primary border border-primary/35',
-)
-const skeletonBoxClass = computed(() =>
-  isDarkCanvas.value
-    ? 'border-[#42474F] bg-[#1E2023]'
-    : 'border-outline-variant bg-surface-container',
-)
-const pageSkeletonBgClass = computed(() =>
-  isDarkCanvas.value ? 'bg-[#1E2023]' : 'bg-surface-container',
 )
 const progressTrackClass = computed(() =>
   isDarkCanvas.value ? 'bg-[#333538]' : 'bg-surface-container-highest',
@@ -1277,6 +1263,27 @@ function toggleDataSaver() {
   }
 }
 
+// Pages the chapter opens on: the visible spread in paged mode, or the resume/current
+// page in vertical mode (later ones are prefetched and may be below the fold).
+const openingPageIndices = computed(() => {
+  if (!isVertical.value) return displayedPagedIndices.value
+  return [pendingRestore.value?.anchorPageIndex ?? currentPage.value - 1]
+})
+
+// Latches per chapter so later pages use their own loader instead of the chapter one
+watch(
+  () => openingPageIndices.value.some((idx) => loadedPages.value.has(idx) || failedPages.value.has(idx)),
+  (ready) => {
+    if (ready) chapterRevealed.value = true
+  },
+)
+
+const chapterLoaderVisible = computed(() => {
+  if (loading.value) return true
+  if (errorMsg.value || chapter.value?.externalUrl || !pageUrls.value.length) return false
+  return !chapterRevealed.value
+})
+
 function onPageLoaded(idx: number) {
   const next = new Set(loadedPages.value)
   next.add(idx)
@@ -1578,6 +1585,7 @@ async function loadChapter(skipScrollRestore = false) {
   resolvedPageUrls.value = []
   loadedPages.value = new Set()
   failedPages.value = new Set()
+  chapterRevealed.value = false
   isOfflineMode.value = false
   verticalScrollPercent.value = 0
 

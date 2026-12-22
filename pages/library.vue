@@ -52,57 +52,75 @@
           </KomaEmptyState>
 
           <template v-else>
-            <div
+            <KomaSwipeRow
               v-for="(item, idx) in paginatedRecentList"
               :key="item.mangaId"
+              :open="swipedMangaId === item.mangaId"
+              :action-label="`Remove ${item.mangaTitle} from Recently Read`"
+              action-text="Delete"
+              action-icon="delete"
               :style="{ '--stagger-index': idx }"
-              class="stagger-item group koma-card-hover rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-sm pr-gutter-md"
+              class="stagger-item"
+              :data-recent-id="item.mangaId"
+              @update:open="setRecentOpen(item.mangaId, $event)"
+              @action="removeRecent(item, $event)"
             >
-              <NuxtLink
-                :to="`/manga/${item.mangaId}`"
-                class="flex items-stretch gap-gutter-md min-w-0 flex-1"
-              >
-                <KomaCoverImage
-                  :src="item.coverUrl"
-                  :alt="`${item.mangaTitle} cover`"
-                  container-class="w-20 min-h-[112px] border-r border-outline-variant"
-                />
-                <div class="py-gutter-sm flex flex-col justify-between gap-gutter-xs min-w-0 flex-1">
-                  <div class="flex flex-col gap-gutter-xs min-w-0">
-                    <h3 class="font-title text-title-sm text-on-surface line-clamp-2 transition-colors duration-state-change">
-                      {{ item.mangaTitle }}
-                    </h3>
-                    <span class="font-body text-body-sm text-on-surface-variant truncate">
-                      {{ buildRecentSubtitle(item) }}
-                    </span>
-                  </div>
-
-                  <div class="flex flex-wrap items-center gap-1">
-                    <KomaRatingBadge :rating="resolveProgressRating(item)" />
-                    <span
-                      v-for="tag in item.genres.slice(0, 2)"
-                      :key="tag"
-                      class="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant"
-                    >
-                      {{ tag }}
-                    </span>
-                  </div>
-                </div>
-              </NuxtLink>
-
-              <div class="py-gutter-sm self-center flex flex-col items-end gap-gutter-xs shrink-0">
+              <div class="group koma-card-hover rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-sm pr-gutter-md">
                 <NuxtLink
-                  :to="`/read/${item.chapterId}`"
-                  class="inline-flex items-center rounded-full bg-primary border border-primary text-on-primary px-gutter-sm py-1 font-label text-label-sm active:scale-95 transition-all duration-state-change"
-                  @click="setActiveReaderMangaId(item.mangaId)"
+                  :to="`/manga/${item.mangaId}`"
+                  class="flex items-stretch gap-gutter-md min-w-0 flex-1"
                 >
-                  Resume
+                  <KomaCoverImage
+                    :src="item.coverUrl"
+                    :alt="`${item.mangaTitle} cover`"
+                    container-class="w-20 min-h-[112px] border-r border-outline-variant"
+                  />
+                  <div class="py-gutter-sm flex flex-col justify-between gap-gutter-xs min-w-0 flex-1">
+                    <div class="flex flex-col gap-gutter-xs min-w-0">
+                      <h3 class="font-title text-title-sm text-on-surface line-clamp-2 transition-colors duration-state-change">
+                        {{ item.mangaTitle }}
+                      </h3>
+                      <span class="font-body text-body-sm text-on-surface-variant truncate">
+                        {{ buildRecentSubtitle(item) }}
+                      </span>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1">
+                      <KomaRatingBadge :rating="resolveProgressRating(item)" />
+                      <span
+                        v-for="tag in item.genres.slice(0, 2)"
+                        :key="tag"
+                        class="font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-surface-container-low border border-outline-variant text-on-surface-variant"
+                      >
+                        {{ tag }}
+                      </span>
+                    </div>
+                  </div>
                 </NuxtLink>
-                <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-                  {{ formatRelativeTime(item.updatedAt, true) }}
-                </span>
+
+                <div class="py-gutter-sm self-center flex flex-col items-end gap-gutter-xs shrink-0">
+                  <NuxtLink
+                    :to="`/read/${item.chapterId}`"
+                    class="inline-flex items-center rounded-full bg-primary border border-primary text-on-primary px-gutter-sm py-1 font-label text-label-sm active:scale-95 transition-all duration-state-change"
+                    @click="setActiveReaderMangaId(item.mangaId)"
+                  >
+                    Resume
+                  </NuxtLink>
+                  <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                    {{ formatRelativeTime(item.updatedAt, true) }}
+                  </span>
+                </div>
+
+                <button
+                  type="button"
+                  :aria-label="`Remove ${item.mangaTitle} from Recently Read`"
+                  class="hidden md:inline-flex self-center shrink-0 items-center justify-center w-9 h-9 rounded-full text-on-surface-variant active:scale-95 transition-all duration-state-change ease-state-change"
+                  @click="removeRecent(item, $event)"
+                >
+                  <KomaIcon name="delete" size-class="text-title-md" />
+                </button>
               </div>
-            </div>
+            </KomaSwipeRow>
 
             <KomaPagination
               :page="recentPage"
@@ -309,6 +327,30 @@
         </div>
       </Transition>
     </main>
+
+    <div
+      role="status"
+      class="fixed bottom-24 inset-x-0 max-w-md mx-auto px-page-margin z-40 pointer-events-none"
+    >
+      <Transition name="fade-scale">
+        <div
+          v-if="removedRecent"
+          class="pointer-events-auto rounded-lg bg-inverse-surface text-inverse-on-surface pl-gutter-lg pr-gutter-sm py-gutter-xs flex items-center justify-between gap-gutter-md shadow-md"
+        >
+          <span class="font-body text-body-sm truncate">Removed {{ removedRecent.mangaTitle }}</span>
+          <button
+            ref="undoButtonRef"
+            type="button"
+            class="shrink-0 rounded-full px-gutter-md py-gutter-sm font-label text-label-lg text-inverse-primary active:scale-95 transition-transform duration-state-change"
+            @focus="stopUndoTimer"
+            @blur="startUndoTimer"
+            @click="undoRemoveRecent"
+          >
+            Undo
+          </button>
+        </div>
+      </Transition>
+    </div>
   </div>
 </template>
 
@@ -332,6 +374,8 @@ const {
   shelfMangaIds,
   getEntry,
   getProgress,
+  removeProgress,
+  restoreProgress,
   getMangaReadBaseline,
 } = useKomaLibrary()
 const { isMangaCached } = useOfflineDownloads()
@@ -412,9 +456,15 @@ const updatesPageSize = 10
 const loadingUpdates = ref(false)
 const updatesError = ref('')
 
+// Series with no numbered chapter read yet find new chapters by date rather than chapter number
+const byPublishDateIds = computed(
+  () => new Set(shelfMangaIds.value.filter((id) => getMangaReadBaseline(id).highestNumericChapter === null)),
+)
+
 const currentUpdatesKey = computed(() =>
   [
     [...shelfMangaIds.value].sort().join(','),
+    [...byPublishDateIds.value].sort().join(','),
     settings.value.chapterLanguage,
   ].join('|'),
 )
@@ -540,6 +590,68 @@ const paginatedRecentList = computed(() => {
   return recentlyReadList.value.slice(start, start + recentPageSize)
 })
 
+const swipedMangaId = ref<string | null>(null)
+const removedRecent = ref<ReadingProgress | null>(null)
+const undoButtonRef = ref<HTMLButtonElement | null>(null)
+let undoTimer: ReturnType<typeof setTimeout> | undefined
+
+function setRecentOpen(mangaId: string, open: boolean) {
+  if (open) swipedMangaId.value = mangaId
+  else if (swipedMangaId.value === mangaId) swipedMangaId.value = null
+}
+
+function stopUndoTimer() {
+  clearTimeout(undoTimer)
+}
+
+function startUndoTimer() {
+  stopUndoTimer()
+  undoTimer = setTimeout(() => {
+    removedRecent.value = null
+  }, 5000)
+}
+
+// Keyboard clicks report detail 0. Their focused button goes away with the row, so move focus on.
+async function removeRecent(item: ReadingProgress, ev: MouseEvent) {
+  swipedMangaId.value = null
+  removeProgress(item.mangaId)
+  removedRecent.value = item
+  startUndoTimer()
+  if (ev.detail === 0) {
+    await nextTick()
+    undoButtonRef.value?.focus()
+  }
+}
+
+async function undoRemoveRecent(ev: MouseEvent) {
+  const item = removedRecent.value
+  if (!item) return
+  restoreProgress(item)
+  removedRecent.value = null
+  const index = recentlyReadList.value.findIndex((p) => p.mangaId === item.mangaId)
+  recentPage.value = Math.floor(index / recentPageSize) + 1
+  if (ev.detail === 0) {
+    await nextTick()
+    const row = document.querySelector<HTMLElement>(`[data-recent-id="${item.mangaId}"] a`)
+    const target = row ?? document.getElementById(`tab-${activeTab.value}`)
+    target?.focus()
+  }
+}
+
+watch([activeTab, recentPage], () => {
+  swipedMangaId.value = null
+})
+
+// Step back when the last row on the final page is removed
+watch(
+  () => recentlyReadList.value.length,
+  (count) => {
+    recentPage.value = Math.min(recentPage.value, Math.max(1, Math.ceil(count / recentPageSize)))
+  },
+)
+
+onBeforeUnmount(stopUndoTimer)
+
 const paginatedShelf = computed(() => {
   const start = (shelfPage.value - 1) * shelfPageSize
   return allEntries.value.slice(start, start + shelfPageSize)
@@ -615,6 +727,7 @@ async function loadUpdates(force = false) {
     return
   }
   if (!force && libraryState.value.loadedUpdatesKey === currentUpdatesKey.value && Object.keys(libraryState.value.shelfFeeds).length) {
+    libraryState.value.updatesRequestId += 1
     return
   }
 
@@ -627,23 +740,25 @@ async function loadUpdates(force = false) {
   try {
     const mangaIds = [...shelfMangaIds.value]
     const request = {
-      byPublishDateIds: new Set(mangaIds.filter((id) => getMangaReadBaseline(id).highestNumericChapter === null)),
+      byPublishDateIds: byPublishDateIds.value,
+      isStale: () => !isCurrent(),
       translatedLanguage: settings.value.chapterLanguage,
       perMangaLimit: 100,
     }
     const feeds = await fetchShelfFeeds({ ...request, mangaIds })
     const failedIds = mangaIds.filter((id) => !feeds[id])
     if (failedIds.length && isCurrent()) {
+      await new Promise((resolve) => setTimeout(resolve, 2000))
       Object.assign(feeds, await fetchShelfFeeds({ ...request, mangaIds: failedIds }))
     }
     if (!isCurrent()) return
 
     const uncheckedCount = mangaIds.filter((id) => !feeds[id]).length
-    if (uncheckedCount === mangaIds.length) throw new Error('Unable to load latest updates.')
-    libraryState.value.shelfFeeds = feeds
     libraryState.value.uncheckedCount = uncheckedCount
     // An incomplete check isn't cached, so the next visit tries again
     libraryState.value.loadedUpdatesKey = uncheckedCount ? '' : reqKey
+    if (uncheckedCount === mangaIds.length) throw new Error('Unable to load latest updates.')
+    libraryState.value.shelfFeeds = feeds
   } catch (err: any) {
     if (isCurrent()) updatesError.value = err?.message || 'Unable to load latest updates.'
   } finally {
