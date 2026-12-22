@@ -21,7 +21,6 @@ export interface KomaSettings {
   preloadPages: boolean
   darkReaderCanvas: boolean
   readerBackground: ReaderBgMode
-  autoCropMargins: boolean
   doublePageSpread: DoubleSpreadMode
   nightBrightness: number
   verticalPageGap: VerticalGapMode
@@ -46,7 +45,6 @@ export const DEFAULT_SETTINGS: KomaSettings = {
   preloadPages: true,
   darkReaderCanvas: false,
   readerBackground: 'dark',
-  autoCropMargins: true,
   doublePageSpread: 'auto',
   nightBrightness: 90,
   verticalPageGap: 'tight',
