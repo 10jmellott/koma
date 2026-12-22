@@ -740,6 +740,11 @@ const pageFitImgClass = computed(() => {
 
 let suppressScrollUntil = 0
 
+// Scrolling down this far hides the menus; only a tap (or keyboard shortcut) brings them back
+const HIDE_SCROLL_THRESHOLD = 44
+let lastScrollY = 0
+let downScrollAccum = 0
+
 // Exact scroll depth recording & anchor-locked restoration state
 const SCROLL_SAVE_THROTTLE_MS = 150
 let activeLoadedChapterId: string | null = null
@@ -1057,6 +1062,7 @@ function setHudVisible(visible: boolean) {
     }
   }
   hudVisible.value = visible
+  downScrollAccum = 0
   if (!visible) {
     readerSettingsOpen.value = false
   }
@@ -1075,6 +1081,8 @@ function onNextChapterNavigate() {
 function handleScroll() {
   if (!import.meta.client) return
   const y = Math.max(0, window.scrollY)
+  const dy = y - lastScrollY
+  lastScrollY = y
 
   if (pendingRestore.value) {
     scheduleProgressUpdate()
@@ -1089,6 +1097,12 @@ function handleScroll() {
 
   // Record exact scroll depth continuously in vertical mode
   scheduleScrollPersist()
+
+  // Keep the menus up while the settings sheet is open
+  if (!hudVisible.value || readerSettingsOpen.value) return
+
+  downScrollAccum = dy > 0 ? downScrollAccum + dy : 0
+  if (y > 48 && downScrollAccum >= HIDE_SCROLL_THRESHOLD) setHudVisible(false)
 }
 
 // Navigation honoring RTL/LTR
