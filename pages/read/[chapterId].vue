@@ -115,8 +115,11 @@
         <!-- CONTINUOUS VERTICAL SCROLL MODE -->
         <div
           v-else-if="isVertical"
-          class="flex-1 flex flex-col px-0 transition-[padding-bottom] duration-surface-enter ease-surface-enter"
-          :class="settings.verticalPageGap === 'seamless' ? 'gap-0 pt-0' : 'gap-gutter-xs pt-gutter-xs'"
+          class="flex-1 flex flex-col px-0 transition-[padding-bottom,opacity] duration-surface-enter ease-surface-enter"
+          :class="[
+            settings.verticalPageGap === 'seamless' ? 'gap-0 pt-0' : 'gap-gutter-xs pt-gutter-xs',
+            chapterLoaderVisible ? 'opacity-0' : 'opacity-100',
+          ]"
           :style="verticalContainerStyle"
           @click="toggleHud"
         >
@@ -1261,12 +1264,11 @@ function toggleDataSaver() {
   }
 }
 
-// Pages that can be on screen when a chapter opens: the visible spread in paged mode,
-// or the resume/current page and the two after it in vertical mode.
+// Pages the chapter opens on: the visible spread in paged mode, or the resume/current
+// page in vertical mode (later ones are prefetched and may be below the fold).
 const openingPageIndices = computed(() => {
   if (!isVertical.value) return displayedPagedIndices.value
-  const first = pendingRestore.value?.anchorPageIndex ?? currentPage.value - 1
-  return [first, first + 1, first + 2]
+  return [pendingRestore.value?.anchorPageIndex ?? currentPage.value - 1]
 })
 
 // Latches per chapter so later pages use their own loader instead of the chapter one
