@@ -52,9 +52,12 @@ const offset = computed(() => dragOffset.value ?? (props.open ? -ACTION_WIDTH : 
 
 let start: { id: number; x: number; y: number } | null = null
 let swiped = false
+let pressedWhileOpen = false
 
 function onPointerDown(ev: PointerEvent) {
   swiped = false
+  // Read now: pressing the row blurs a focused action, which closes it before the click lands
+  pressedWhileOpen = props.open && Boolean(actionRef.value?.offsetWidth)
   // The action is display:none on larger screens, where the row shows its own button
   if (ev.pointerType === 'mouse' || !ev.isPrimary || !actionRef.value?.offsetWidth) return
   start = { id: ev.pointerId, x: ev.clientX, y: ev.clientY }
@@ -91,10 +94,11 @@ function resetDrag() {
 
 // A swipe must not follow the row's links, and tapping an open row only closes it
 function onClickCapture(ev: MouseEvent) {
-  if (!swiped && !(props.open && actionRef.value?.offsetWidth)) return
+  if (!swiped && !pressedWhileOpen) return
   ev.preventDefault()
   ev.stopPropagation()
   if (!swiped) emit('update:open', false)
   swiped = false
+  pressedWhileOpen = false
 }
 </script>

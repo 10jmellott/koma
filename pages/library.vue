@@ -712,7 +712,9 @@ async function undoRemoveRecent(ev: MouseEvent) {
   recentPage.value = Math.floor(index / recentPageSize) + 1
   if (ev.detail === 0) {
     await nextTick()
-    document.querySelector<HTMLElement>(`[data-recent-id="${item.mangaId}"] a`)?.focus()
+    const row = document.querySelector<HTMLElement>(`[data-recent-id="${item.mangaId}"] a`)
+    const target = row ?? document.getElementById(`tab-${activeTab.value}`)
+    target?.focus()
   }
 }
 
