@@ -247,6 +247,101 @@
   min-height: 0;
 }
 
+/* Native <details> volume accordion with progressive-enhancement height animation */
+.koma-volume-details > summary {
+  list-style: none;
+}
+.koma-volume-details > summary::-webkit-details-marker {
+  display: none;
+}
+.koma-volume-details::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+.koma-volume-details:not([open])::details-content {
+  block-size: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .koma-volume-details::details-content {
+    transition: block-size, content-visibility, display;
+    transition-duration: 220ms;
+    transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+    transition-behavior: allow-discrete;
+  }
+}
+
+/* Anchored native popover for chapter language & scanlation group controls */
+.koma-chapter-popover {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+}
+@supports (position-area: block-end) {
+  .koma-chapter-popover {
+    position-area: block-end span-inline-start;
+    position-try-fallbacks: flip-block, --chapter-below-span, --chapter-above-span;
+    inset: auto;
+    margin-block-start: 6px;
+    margin-block-end: 84px;
+    margin-inline: 16px;
+  }
+}
+@position-try --chapter-below-span {
+  position-area: block-end span-all;
+  justify-self: end;
+  margin-block-start: 6px;
+  margin-block-end: 84px;
+  margin-inline: 16px;
+}
+@position-try --chapter-above-span {
+  position-area: block-start span-all;
+  justify-self: end;
+  margin-block-start: 72px;
+  margin-block-end: 6px;
+  margin-inline: 16px;
+}
+@supports not (position-area: block-end) {
+  .koma-chapter-popover {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+  }
+}
+@supports not selector(:popover-open) {
+  .koma-chapter-popover {
+    z-index: 50;
+  }
+  .koma-chapter-popover:not(.\:popover-open) {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports selector(:popover-open) {
+    .koma-chapter-popover {
+      opacity: 0;
+      translate: 0 -4px;
+      transition: opacity, translate, display, overlay;
+      transition-duration: 130ms;
+      transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+      transition-behavior: allow-discrete;
+    }
+    .koma-chapter-popover:popover-open {
+      opacity: 1;
+      translate: 0 0;
+      transition-duration: 110ms;
+    }
+    @starting-style {
+      .koma-chapter-popover:popover-open {
+        opacity: 0;
+        translate: 0 -4px;
+      }
+    }
+  }
+}
+
 /* Tactile spring curve utility */
 .ease-spring {
   transition-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);

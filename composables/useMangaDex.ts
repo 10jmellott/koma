@@ -1,7 +1,9 @@
 import type {
   AtHomeResponse,
+  ChapterGapItem,
   ChapterListResponse,
   ChapterResponse,
+  ChapterRowItem,
   ChapterTimelineItem,
   ContentRating,
   Demographic,
@@ -16,6 +18,7 @@ import type {
   NormalizedManga,
   PublicationStatus,
   TagListResponse,
+  VolumeTimelineEntry,
 } from '~/types/mangadex'
 import fetchWithProxy, { transformForProxy } from '~/utils/proxy'
 import { cleanDescription, formatUtcDateParam, pickLocalized } from '~/utils/format'
@@ -272,6 +275,226 @@ export function buildChapterTimeline(
   }
 
   return timeline
+}
+
+function formatVolumeChapterRange(items: ChapterTimelineItem[]): string {
+  const numbered = items
+    .filter((item): item is Extract<ChapterTimelineItem, { kind: 'chapter' }> => item.kind === 'chapter')
+    .map((item) => item.primary)
+    .filter((ch) => Boolean(ch.chapter && ch.chapter.trim()))
+  // Labels like "Extra" have no position, so they only name the range when nothing else can
+  const ranked = numbered.filter((ch) => ch.chapterNumeric !== null)
+
+  if (!numbered.length) {
+    const chapterCount = items.filter((item) => item.kind === 'chapter').length
+    return chapterCount === 1 ? 'Oneshot' : ''
+  }
+
+  let minCh = ranked[0] ?? numbered[0]
+  let maxCh = minCh
+  for (const ch of ranked) {
+    if (ch.chapterNumeric! < minCh.chapterNumeric!) minCh = ch
+    if (ch.chapterNumeric! > maxCh.chapterNumeric!) maxCh = ch
+  }
+
+  const minLabel = minCh.chapter!.trim()
+  const maxLabel = maxCh.chapter!.trim()
+  return minLabel === maxLabel ? `Ch. ${minLabel}` : `Ch. ${minLabel} – ${maxLabel}`
+}
+
+function parseVolumeNumeric(vol: string | null): number | null {
+  if (!vol) return null
+  const num = Number.parseFloat(vol)
+  return Number.isNaN(num) ? null : num
+}
+
+function getMaxChapterNumeric(rows: Extract<ChapterTimelineItem, { kind: 'chapter' }>[]): number | null {
+  let max: number | null = null
+  for (const r of rows) {
+    const n = r.primary.chapterNumeric
+    if (n !== null && (max === null || n > max)) {
+      max = n
+    }
+  }
+  return max
+}
+
+function getMaxPublishTs(rows: Extract<ChapterTimelineItem, { kind: 'chapter' }>[]): number {
+  let max = 0
+  for (const r of rows) {
+    const ts = new Date(r.primary.publishAt).getTime()
+    if (!Number.isNaN(ts) && ts > max) max = ts
+  }
+  return max
+}
+
+function isWholeNumbered(row: ChapterRowItem): boolean {
+  return row.primary.chapterNumeric !== null && row.primary.chapterNumeric >= 1
+}
+
+export function groupTimelineByVolume(
+  timeline: ChapterTimelineItem[],
+  reverse = false,
+): {
+  entries: VolumeTimelineEntry[]
+  hasNamedVolumes: boolean
+} {
+  if (!timeline.length) {
+    return { entries: [], hasNamedVolumes: false }
+  }
+
+  const chapterRows = timeline.filter(
+    (item): item is Extract<ChapterTimelineItem, { kind: 'chapter' }> => item.kind === 'chapter',
+  )
+
+  const hasNamedVolumes = chapterRows.some((row) => Boolean(row.primary.volume?.trim()))
+
+  if (!hasNamedVolumes) {
+    const orderedItems = reverse ? [...timeline].reverse() : timeline
+    return {
+      hasNamedVolumes: false,
+      entries: [
+        {
+          kind: 'volume',
+          key: 'vol:none',
+          volume: null,
+          label: 'No Volume',
+          chapterRangeLabel: formatVolumeChapterRange(orderedItems),
+          chapterCount: chapterRows.length,
+          items: orderedItems,
+        },
+      ],
+    }
+  }
+
+  // Gaps come from the full chapter order, keyed by the chapter just above each one.
+  // Regrouping only decides where they show, so none are lost or invented.
+  const gapsByUpperKey = new Map<string, { gap: ChapterGapItem; lowerKey: string }>()
+  timeline.forEach((item, idx) => {
+    if (item.kind !== 'gap') return
+    const upper = timeline[idx - 1]
+    const lower = timeline[idx + 1]
+    if (upper?.kind === 'chapter' && lower?.kind === 'chapter') {
+      gapsByUpperKey.set(upper.chapterKey, { gap: item, lowerKey: lower.chapterKey })
+    }
+  })
+
+  // Smooth isolated null-volume chapters strictly sandwiched between chapters of the same volume
+  const rawVolumes = chapterRows.map((row) => row.primary.volume?.trim() || null)
+  const effectiveVolumes: Array<string | null> = [...rawVolumes]
+  for (let i = 0; i < chapterRows.length; i++) {
+    if (effectiveVolumes[i] !== null) continue
+    const prevVol = i > 0 ? effectiveVolumes[i - 1] : null
+    const nextVol = i + 1 < chapterRows.length ? rawVolumes[i + 1] : null
+    if (prevVol && nextVol && prevVol === nextVol) {
+      effectiveVolumes[i] = prevVol
+    }
+  }
+
+  // Merge all chapters with the same volume into a single bucket (prevents duplicate/interleaved volume cards)
+  const buckets = new Map<string, { volume: string | null; rows: Extract<ChapterTimelineItem, { kind: 'chapter' }>[] }>()
+  for (let i = 0; i < chapterRows.length; i++) {
+    const vol = effectiveVolumes[i]
+    const bucketKey = vol ? `vol:${vol}` : 'vol:none'
+    const existing = buckets.get(bucketKey)
+    if (existing) {
+      existing.rows.push(chapterRows[i])
+    } else {
+      buckets.set(bucketKey, { volume: vol, rows: [chapterRows[i]] })
+    }
+  }
+
+  const namedBuckets = Array.from(buckets.entries())
+    .filter(([, b]) => b.volume !== null)
+    .sort(([, a], [, b]) => {
+      const numA = parseVolumeNumeric(a.volume)
+      const numB = parseVolumeNumeric(b.volume)
+      if (numA !== null && numB !== null && numA !== numB) return numB - numA
+      if (numA !== null && numB === null) return -1
+      if (numA === null && numB !== null) return 1
+      const chA = getMaxChapterNumeric(a.rows) ?? -1
+      const chB = getMaxChapterNumeric(b.rows) ?? -1
+      if (chA !== chB) return chB - chA
+      return (b.volume || '').localeCompare(a.volume || '', undefined, { numeric: true })
+    })
+
+  const noneBucket = buckets.get('vol:none')
+  const orderedBuckets: Array<[string, { volume: string | null; rows: Extract<ChapterTimelineItem, { kind: 'chapter' }>[] }]> = [
+    ...namedBuckets,
+  ]
+
+  if (noneBucket) {
+    const highestNamed = namedBuckets[0]?.[1]
+    const noneMaxCh = getMaxChapterNumeric(noneBucket.rows)
+    const namedMaxCh = highestNamed ? getMaxChapterNumeric(highestNamed.rows) : null
+    const noneIsLatest =
+      !highestNamed ||
+      (noneMaxCh !== null && namedMaxCh !== null
+        ? noneMaxCh >= namedMaxCh
+        : getMaxPublishTs(noneBucket.rows) >= getMaxPublishTs(highestNamed.rows))
+
+    if (noneIsLatest) {
+      orderedBuckets.unshift(['vol:none', noneBucket])
+    } else {
+      orderedBuckets.push(['vol:none', noneBucket])
+    }
+  }
+
+  if (reverse) {
+    orderedBuckets.reverse()
+  }
+
+  const sortedBuckets = orderedBuckets.map(([key, bucket]) => ({
+    key,
+    volume: bucket.volume,
+    rows: [...bucket.rows].sort((a, b) => {
+      const numA = a.primary.chapterNumeric ?? -1
+      const numB = b.primary.chapterNumeric ?? -1
+      if (numA !== numB) return reverse ? numA - numB : numB - numA
+      const tsA = new Date(a.primary.publishAt).getTime()
+      const tsB = new Date(b.primary.publishAt).getTime()
+      return reverse ? tsA - tsB : tsB - tsA
+    }),
+  }))
+
+  // A gap whose two chapters face each other across neighboring volumes shows between the cards
+  const gapBeforeVolume = new Map<string, ChapterGapItem>()
+  for (let i = 1; i < sortedBuckets.length; i++) {
+    // Unnumbered extras carry no position, so volume edges come from numbered chapters only
+    const prevKey = sortedBuckets[i - 1].rows.filter(isWholeNumbered).at(-1)?.chapterKey
+    const nextKey = sortedBuckets[i].rows.find(isWholeNumbered)?.chapterKey
+    if (!prevKey || !nextKey) continue
+    for (const [upperKey, lowerKey] of [[prevKey, nextKey], [nextKey, prevKey]]) {
+      const match = gapsByUpperKey.get(upperKey)
+      if (match?.lowerKey !== lowerKey) continue
+      gapBeforeVolume.set(sortedBuckets[i].key, match.gap)
+      gapsByUpperKey.delete(upperKey)
+    }
+  }
+
+  const entries: VolumeTimelineEntry[] = []
+  for (const { key, volume, rows } of sortedBuckets) {
+    const leadingGap = gapBeforeVolume.get(key)
+    if (leadingGap) entries.push(leadingGap)
+
+    // Every other gap shows inside the volume, on the lower side of the chapter above it
+    const items = rows.flatMap((row): ChapterTimelineItem[] => {
+      const gap = gapsByUpperKey.get(row.chapterKey)?.gap
+      if (!gap) return [row]
+      return reverse ? [gap, row] : [row, gap]
+    })
+    entries.push({
+      kind: 'volume',
+      key,
+      volume,
+      label: volume ? `Vol. ${volume}` : 'No Volume',
+      chapterRangeLabel: formatVolumeChapterRange(items),
+      chapterCount: rows.length,
+      items,
+    })
+  }
+
+  return { entries, hasNamedVolumes: true }
 }
 
 export interface SearchMangaParams {
@@ -890,5 +1113,6 @@ export function useMangaDex() {
     buildCoverUrl,
     buildChapterPageUrl,
     buildChapterTimeline,
+    groupTimelineByVolume,
   }
 }

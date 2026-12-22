@@ -170,223 +170,34 @@
           </div>
         </section>
 
-        <!-- Chapter List with Group Deduplication & Gap Detection -->
-        <section aria-labelledby="chapters-heading" class="flex flex-col gap-gutter-sm">
-          <div class="flex items-baseline justify-between gap-gutter-sm flex-wrap">
-            <div class="flex items-center gap-gutter-sm">
-              <h2 id="chapters-heading" class="font-title text-title-md text-on-surface">
-                Chapters
-              </h2>
-              <KomaSpinner v-if="loadingChapters" size="sm" class="text-primary" />
-              <span v-else class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-                ({{ chapterCount }})
-              </span>
-            </div>
-
-            <div class="flex items-center gap-gutter-sm">
-              <button
-                v-if="availableGroups.length > 1"
-                type="button"
-                class="font-label text-label-sm text-primary truncate max-w-[180px] active:scale-95 transition-transform duration-state-change"
-                @click="cyclePreferredGroup"
-              >
-                Preferred: {{ preferredGroupName || 'Auto' }}
-              </button>
-              <button
-                type="button"
-                class="inline-flex items-center gap-1 rounded-full bg-surface-container-low border border-outline-variant px-gutter-sm py-0.5 font-label text-label-sm text-on-surface-variant active:scale-95 transition-all duration-state-change"
-                @click="reverseChapters = !reverseChapters"
-              >
-                <KomaIcon
-                  name="swap_vert"
-                  size-class="text-body-sm transition-transform duration-surface-enter ease-spring"
-                  :class="reverseChapters ? 'rotate-180' : ''"
-                />
-                <span>{{ reverseChapters ? 'Oldest' : 'Newest' }}</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Chapter Skeleton -->
-          <div
-            v-if="loadingChapters"
-            class="flex flex-col divide-y divide-outline-variant border-y border-outline-variant"
-          >
-            <div class="py-gutter-sm px-gutter-xs flex items-center">
-              <KomaSpinner size="sm" label="Loading chapter list…" class="text-primary" />
-            </div>
-            <div
-              v-for="n in 5"
-              :key="n"
-              aria-hidden="true"
-              class="py-gutter-md px-gutter-xs flex items-center justify-between gap-gutter-md"
-            >
-              <div class="flex flex-col gap-gutter-xs flex-1">
-                <div class="w-32 h-3.5 rounded-full bg-surface-container koma-shimmer" />
-                <div class="w-44 h-2.5 rounded-full bg-surface-container-low koma-shimmer" />
-              </div>
-              <div class="w-10 h-3 rounded-full bg-surface-container koma-shimmer" />
-            </div>
-          </div>
-
-          <KomaEmptyState
-            v-else-if="!displayedTimeline.length"
-            icon="translate"
-            title="No chapters found"
-            description="No chapters are available in your preferred language yet."
-          />
-
-          <div
-            v-else
-            class="flex flex-col divide-y divide-outline-variant border-y border-outline-variant"
-          >
-            <template v-for="(item, idx) in visibleTimeline" :key="item.kind === 'gap' ? `gap-${item.from}-${item.to}` : item.chapterKey">
-              <!-- Inline Chapter Gap Warning -->
-              <div
-                v-if="item.kind === 'gap'"
-                class="py-gutter-sm px-gutter-md bg-tertiary-container text-on-tertiary-container flex items-center gap-gutter-sm"
-              >
-                <KomaIcon name="warning" size-class="text-title-sm shrink-0" />
-                <span class="font-label text-label-sm">
-                  {{
-                    item.from === item.to
-                      ? `Missing Chapter ${item.from} in ${item.language}`
-                      : `Missing Chapters ${item.from}–${item.to} in ${item.language}`
-                  }}
-                </span>
-              </div>
-
-              <!-- Chapter Row -->
-              <div
-                v-else
-                :style="idx < 10 ? { '--stagger-index': idx } : undefined"
-                :class="idx < 10 ? 'stagger-item' : ''"
-                class="flex flex-col"
-              >
-                <div class="py-gutter-md px-gutter-xs flex items-center justify-between gap-gutter-sm transition-colors duration-state-change">
-                  <component
-                    :is="item.primary.externalUrl ? 'a' : NuxtLinkComponent"
-                    :to="item.primary.externalUrl ? undefined : `/read/${item.primary.id}`"
-                    :href="item.primary.externalUrl || undefined"
-                    :target="item.primary.externalUrl ? '_blank' : undefined"
-                    :rel="item.primary.externalUrl ? 'noopener noreferrer' : undefined"
-                    class="flex-1 flex flex-col gap-gutter-xs min-w-0"
-                    @click="!item.primary.externalUrl ? setActiveReaderMangaId(mangaId) : undefined"
-                  >
-                    <div class="flex flex-wrap items-center gap-gutter-sm">
-                      <span
-                        class="font-title text-title-sm"
-                        :class="isChapterRead(item.primary.id) ? 'text-on-surface-variant' : 'text-on-surface'"
-                      >
-                        {{ formatChapterLabel(item.primary.volume, item.primary.chapter) }}
-                      </span>
-
-                      <span
-                        v-if="progressForChapter(item.primary.id)"
-                        class="font-mono text-mono-sm text-tertiary tabular-nums"
-                      >
-                        {{ progressForChapter(item.primary.id) }}
-                      </span>
-                      <span
-                        v-else-if="isChapterRead(item.primary.id)"
-                        class="font-label text-label-sm text-on-surface-variant"
-                      >
-                        Read
-                      </span>
-
-                      <span
-                        v-if="item.primary.externalUrl"
-                        class="inline-flex items-center font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-secondary-container border border-secondary-container text-on-secondary-container"
-                      >
-                        External
-                      </span>
-                    </div>
-
-                    <span class="font-body text-body-sm text-on-surface-variant truncate">
-                      {{ item.primary.title ? `${item.primary.title} · ` : '' }}{{ item.primary.scanlationGroupName }}
-                    </span>
-                  </component>
-
-                  <div class="flex items-center gap-gutter-sm shrink-0">
-                    <!-- Multi-group toggle chip -->
-                    <button
-                      v-if="item.alternatives.length"
-                      type="button"
-                      class="inline-flex items-center font-label text-label-sm px-gutter-sm py-0.5 rounded-full bg-surface-container border border-surface-container text-on-surface-variant active:scale-95 transition-all duration-state-change"
-                      @click="toggleAltGroups(item.chapterKey)"
-                    >
-                      {{ item.alternatives.length + 1 }} groups
-                    </button>
-
-                    <!-- Offline Cache Action -->
-                    <button
-                      v-if="!item.primary.externalUrl && item.primary.pages > 0"
-                      type="button"
-                      :aria-label="
-                        isChapterCached(item.primary.id)
-                          ? 'Cached offline'
-                          : 'Download chapter offline'
-                      "
-                      class="inline-flex items-center justify-center w-8 h-8 rounded-full active:scale-90 transition-all duration-state-change"
-                      :class="
-                        isChapterCached(item.primary.id)
-                          ? 'text-primary'
-                          : 'text-on-surface-variant'
-                      "
-                      @click="handleDownloadChapter(item.primary)"
-                    >
-                      <KomaSpinner
-                        v-if="!isChapterCached(item.primary.id) && getJobForChapter(item.primary.id)"
-                        size="sm"
-                        class="text-primary"
-                      />
-                      <KomaIcon
-                        v-else
-                        :name="isChapterCached(item.primary.id) ? 'offline_pin' : 'download'"
-                        size-class="text-title-sm"
-                      />
-                    </button>
-
-                    <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-                      {{ formatRelativeTime(item.primary.publishAt) }}
-                    </span>
-                  </div>
-                </div>
-
-                <!-- Alternative Scanlation Groups Accordion -->
-                <KomaCollapse v-if="item.alternatives.length" :open="expandedGroupKeys.has(item.chapterKey)">
-                  <div
-                    class="bg-surface-container-low border-t border-outline-variant/60 px-gutter-md py-gutter-xs flex flex-col divide-y divide-outline-variant/60"
-                  >
-                    <NuxtLink
-                      v-for="alt in item.alternatives"
-                      :key="alt.id"
-                      :to="alt.externalUrl ? '#' : `/read/${alt.id}`"
-                      class="py-gutter-xs flex items-center justify-between gap-gutter-sm text-on-surface-variant transition-colors duration-state-change"
-                      @click="alt.externalUrl ? openExternal(alt.externalUrl, $event) : setActiveReaderMangaId(mangaId)"
-                    >
-                      <span class="font-body text-body-sm truncate">
-                        {{ alt.scanlationGroupName }} · {{ alt.pages }}p
-                      </span>
-                      <span class="font-mono text-mono-sm tabular-nums shrink-0">
-                        {{ formatRelativeTime(alt.publishAt) }}
-                      </span>
-                    </NuxtLink>
-                  </div>
-                </KomaCollapse>
-              </div>
-            </template>
-          </div>
-
-          <button
-            v-if="displayedTimeline.length > visibleLimit"
-            type="button"
-            class="self-center rounded-full bg-surface-container-low border border-outline-variant px-gutter-lg py-gutter-xs font-label text-label-sm text-on-surface active:scale-95 transition-all duration-state-change"
-            @click="visibleLimit += 30"
-          >
-            Show more chapters ({{ displayedTimeline.length - visibleLimit }} remaining)
-          </button>
-        </section>
+        <!-- Volume-Grouped Chapter Section with Compact Group/Sort Controls -->
+        <KomaChapterSection
+          :loading="loadingChapters"
+          :entries="groupedVolumes.entries"
+          :has-named-volumes="groupedVolumes.hasNamedVolumes"
+          :chapter-count="chapterCount"
+          :available-groups="availableGroups"
+          :preferred-group-id="preferredGroupId"
+          :preferred-group-name="preferredGroupName"
+          :reverse-chapters="reverseChapters"
+          :expanded-volume-keys="expandedVolumeKeys"
+          :expanded-group-keys="expandedGroupKeys"
+          :visible-volume-limit="visibleVolumeLimit"
+          :visible-flat-limit="visibleLimit"
+          :is-chapter-read="isChapterRead"
+          :progress-for-chapter="progressForChapter"
+          :is-chapter-cached="isChapterCached"
+          :is-chapter-downloading="isChapterDownloading"
+          @select-group="handleSelectPreferredGroup"
+          @toggle-sort="toggleChapterSort"
+          @toggle-volume="handleToggleVolume"
+          @toggle-alt-groups="toggleAltGroups"
+          @open-chapter="setActiveReaderMangaId(mangaId)"
+          @open-external="openExternal"
+          @download-chapter="handleDownloadChapter"
+          @load-more-volumes="visibleVolumeLimit += 15"
+          @load-more-flat="visibleLimit += 30"
+        />
 
         <!-- Similar Manga Rail -->
         <section v-if="similarManga.length" aria-labelledby="similar-heading" class="flex flex-col gap-gutter-sm">
@@ -422,17 +233,13 @@
 </template>
 
 <script setup lang="ts">
-import type { NormalizedChapter, NormalizedManga } from '~/types/mangadex'
+import type { ChapterVolumeGroup, NormalizedChapter, NormalizedManga } from '~/types/mangadex'
 import {
-  formatChapterLabel,
   formatContentRating,
   formatLanguageCode,
   formatRating,
-  formatRelativeTime,
   formatStatus,
 } from '~/utils/format'
-
-const NuxtLinkComponent = resolveComponent('NuxtLink')
 
 const route = useRoute()
 const mangaId = computed(() => String(route.params.id))
@@ -446,7 +253,13 @@ const {
   isChapterRead,
 } = useKomaLibrary()
 const { isChapterCached, getJobForChapter, enqueueChapterDownload } = useOfflineDownloads()
-const { fetchMangaById, fetchMangaFeed, fetchSimilarManga, buildChapterTimeline } = useMangaDex()
+const {
+  fetchMangaById,
+  fetchMangaFeed,
+  fetchSimilarManga,
+  buildChapterTimeline,
+  groupTimelineByVolume,
+} = useMangaDex()
 const { setActiveReaderMangaId } = useAppNavigation()
 
 interface SeriesPageSnapshot {
@@ -456,8 +269,10 @@ interface SeriesPageSnapshot {
   selectedLang: string
   reverseChapters: boolean
   visibleLimit: number
+  visibleVolumeLimit: number
   synopsisExpanded: boolean
   localPreferredGroupId: string | null
+  expandedVolumeKeys: string[]
   expandedGroupKeys: string[]
 }
 
@@ -471,9 +286,11 @@ const loadingChapters = ref(true)
 const errorMsg = ref('')
 const synopsisExpanded = ref(false)
 const reverseChapters = ref(false)
-const visibleLimit = ref(25)
+const visibleLimit = ref(30)
+const visibleVolumeLimit = ref(20)
 const selectedLang = ref(settings.value.chapterLanguage || 'en')
 const localPreferredGroupId = ref<string | null>(null)
+const expandedVolumeKeys = ref<Set<string>>(new Set())
 const expandedGroupKeys = ref<Set<string>>(new Set())
 
 function saveSnapshot(id: string) {
@@ -485,8 +302,10 @@ function saveSnapshot(id: string) {
     selectedLang: selectedLang.value,
     reverseChapters: reverseChapters.value,
     visibleLimit: visibleLimit.value,
+    visibleVolumeLimit: visibleVolumeLimit.value,
     synopsisExpanded: synopsisExpanded.value,
     localPreferredGroupId: localPreferredGroupId.value,
+    expandedVolumeKeys: Array.from(expandedVolumeKeys.value),
     expandedGroupKeys: Array.from(expandedGroupKeys.value),
   }
 }
@@ -502,8 +321,10 @@ function restoreSnapshot(id: string): boolean {
   selectedLang.value = snap.selectedLang
   reverseChapters.value = snap.reverseChapters
   visibleLimit.value = snap.visibleLimit
+  visibleVolumeLimit.value = snap.visibleVolumeLimit ?? 20
   synopsisExpanded.value = snap.synopsisExpanded
   localPreferredGroupId.value = snap.localPreferredGroupId
+  expandedVolumeKeys.value = new Set(snap.expandedVolumeKeys ?? [])
   expandedGroupKeys.value = new Set(snap.expandedGroupKeys)
   loadingManga.value = false
   loadingChapters.value = false
@@ -519,13 +340,21 @@ const preferredGroupId = computed(
 )
 
 const availableGroups = computed(() => {
-  const map = new Map<string, string>()
+  const map = new Map<string, { id: string; name: string; count: number }>()
   for (const ch of chapters.value) {
-    if (ch.scanlationGroupId) {
-      map.set(ch.scanlationGroupId, ch.scanlationGroupName)
+    if (!ch.scanlationGroupId) continue
+    const existing = map.get(ch.scanlationGroupId)
+    if (existing) {
+      existing.count += 1
+    } else {
+      map.set(ch.scanlationGroupId, {
+        id: ch.scanlationGroupId,
+        name: ch.scanlationGroupName,
+        count: 1,
+      })
     }
   }
-  return Array.from(map.entries()).map(([id, name]) => ({ id, name }))
+  return Array.from(map.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
 })
 
 const preferredGroupName = computed(() => {
@@ -554,11 +383,9 @@ const timeline = computed(() =>
   buildChapterTimeline(chapters.value, preferredGroupId.value, chapterLanguageName.value),
 )
 
-const displayedTimeline = computed(() =>
-  reverseChapters.value ? [...timeline.value].reverse() : timeline.value,
+const groupedVolumes = computed(() =>
+  groupTimelineByVolume(timeline.value, reverseChapters.value),
 )
-
-const visibleTimeline = computed(() => displayedTimeline.value.slice(0, visibleLimit.value))
 
 const chapterCount = computed(() => timeline.value.filter((i) => i.kind === 'chapter').length)
 
@@ -602,15 +429,33 @@ useHead(() => ({
   title: manga.value ? `${manga.value.title} — Koma` : 'Series Details — Koma',
 }))
 
-function cyclePreferredGroup() {
-  const groups = availableGroups.value
-  if (!groups.length) return
-  const currIdx = groups.findIndex((g) => g.id === preferredGroupId.value)
-  const next = currIdx === groups.length - 1 ? null : groups[currIdx + 1]
-  localPreferredGroupId.value = next?.id ?? null
+function expandDefaultVolume() {
+  const firstVolume = groupedVolumes.value.entries.find(
+    (entry): entry is ChapterVolumeGroup => entry.kind === 'volume',
+  )
+  expandedVolumeKeys.value = firstVolume ? new Set([firstVolume.key]) : new Set()
+}
+
+function handleSelectPreferredGroup(groupId: string | null, groupName: string | null) {
+  localPreferredGroupId.value = groupId
   if (manga.value && libraryEntry.value) {
-    setPreferredGroup(manga.value.id, next?.id ?? null, next?.name ?? null)
+    setPreferredGroup(manga.value.id, groupId, groupName)
   }
+  saveSnapshot(mangaId.value)
+}
+
+function toggleChapterSort() {
+  reverseChapters.value = !reverseChapters.value
+  expandDefaultVolume()
+  saveSnapshot(mangaId.value)
+}
+
+function handleToggleVolume(volumeKey: string, open: boolean) {
+  if (expandedVolumeKeys.value.has(volumeKey) === open) return
+  const next = new Set(expandedVolumeKeys.value)
+  if (open) next.add(volumeKey)
+  else next.delete(volumeKey)
+  expandedVolumeKeys.value = next
   saveSnapshot(mangaId.value)
 }
 
@@ -626,6 +471,10 @@ function progressForChapter(chapterId: string): string {
   const p = readingProgress.value
   if (!p || p.chapterId !== chapterId) return ''
   return `p. ${p.page}/${p.totalPages || '?'}`
+}
+
+function isChapterDownloading(chapterId: string): boolean {
+  return Boolean(getJobForChapter(chapterId))
 }
 
 function openExternal(url: string, ev: Event) {
@@ -668,9 +517,11 @@ async function loadChapters() {
       all = [...all, ...second.chapters]
     }
     chapters.value = all
+    expandDefaultVolume()
     saveSnapshot(mangaId.value)
   } catch {
     chapters.value = []
+    expandedVolumeKeys.value = new Set()
   } finally {
     loadingChapters.value = false
   }
@@ -687,9 +538,11 @@ async function loadAll(force = false) {
   chapters.value = []
   synopsisExpanded.value = false
   reverseChapters.value = false
-  visibleLimit.value = 25
+  visibleLimit.value = 30
+  visibleVolumeLimit.value = 20
   selectedLang.value = settings.value.chapterLanguage || 'en'
   localPreferredGroupId.value = null
+  expandedVolumeKeys.value = new Set()
   expandedGroupKeys.value = new Set()
 
   try {
@@ -714,7 +567,7 @@ async function loadAll(force = false) {
   }
 }
 
-watch([synopsisExpanded, reverseChapters, visibleLimit], () => {
+watch([synopsisExpanded, reverseChapters, visibleLimit, visibleVolumeLimit], () => {
   saveSnapshot(mangaId.value)
 })
 
