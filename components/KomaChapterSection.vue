@@ -702,6 +702,9 @@ function positionPopoverFallback() {
     : Math.max(72, rect.top - estimatedHeight - 6)
 
   fallbackPopoverStyle.value = {
+    // Viewport coordinates only hold once the stylesheet's anchor placement is off
+    positionArea: 'none',
+    positionTryFallbacks: 'none',
     position: 'fixed',
     inset: 'auto',
     margin: '0',
