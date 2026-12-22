@@ -16,52 +16,34 @@
     </KomaTopBar>
 
     <main class="px-page-margin pt-gutter-md flex flex-col gap-gutter-lg">
-      <!-- Search Input, Quick Filters & Collapsible Filter Options -->
+      <!-- Search Input & Collapsible Filter Options -->
       <section aria-label="Advanced filters" class="flex flex-col gap-gutter-md">
-        <!-- Search Input & Exposed Quick Filters -->
-        <div class="flex flex-col gap-gutter-sm">
-          <div class="relative flex items-center">
-            <KomaIcon
-              name="search"
-              size-class="text-title-md text-on-surface-variant absolute left-3 pointer-events-none"
-            />
-            <input
-              id="search-input"
-              v-model="query"
-              type="search"
-              aria-label="Search manga titles"
-              placeholder="Search titles or filter by tags..."
-              class="w-full rounded-lg bg-surface-container-lowest border border-outline-variant pl-10 pr-10 py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary transition-all duration-state-change"
-              @keydown.enter="runSearch(1)"
-            >
-            <Transition name="fade-scale">
-              <button
-                v-if="query"
-                type="button"
-                aria-label="Clear search query"
-                class="absolute right-2.5 inline-flex items-center justify-center w-6 h-6 rounded-full text-on-surface-variant active:scale-90 transition-all duration-state-change"
-                @click="query = ''; runSearch(1)"
-              >
-                <KomaIcon name="close" size-class="text-body-md" />
-              </button>
-            </Transition>
-          </div>
-
-          <div
-            role="group"
-            aria-label="Quick filters"
-            class="flex flex-wrap items-center gap-1.5"
+        <!-- Search Input -->
+        <div class="relative flex items-center">
+          <KomaIcon
+            name="search"
+            size-class="text-title-md text-on-surface-variant absolute left-3 pointer-events-none"
+          />
+          <input
+            id="search-input"
+            v-model="query"
+            type="search"
+            aria-label="Search manga titles"
+            placeholder="Search titles or filter by tags..."
+            class="w-full rounded-lg bg-surface-container-lowest border border-outline-variant pl-10 pr-10 py-gutter-sm font-body text-body-md text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary transition-all duration-state-change"
+            @keydown.enter="runSearch(1)"
           >
-            <KomaChip
-              interactive
-              :active="isCompletedSelected"
-              :variant="isCompletedSelected ? 'primary' : 'default'"
-              @click="toggleCompletedFilter"
+          <Transition name="fade-scale">
+            <button
+              v-if="query"
+              type="button"
+              aria-label="Clear search query"
+              class="absolute right-2.5 inline-flex items-center justify-center w-6 h-6 rounded-full text-on-surface-variant active:scale-90 transition-all duration-state-change"
+              @click="query = ''; runSearch(1)"
             >
-              <KomaIcon name="task_alt" :filled="isCompletedSelected" size-class="text-body-sm" />
-              <span>Completed</span>
-            </KomaChip>
-          </div>
+              <KomaIcon name="close" size-class="text-body-md" />
+            </button>
+          </Transition>
         </div>
 
         <!-- Filter Options Panel (starts collapsed; embeds Filters / Tags as a section) -->
@@ -590,7 +572,7 @@ const page = computed({
   get: () => searchState.value.page,
   set: (v: number) => { searchState.value.page = v },
 })
-const pageSize = 10
+const pageSize = 25
 const loading = ref(!searchState.value.initialized)
 const errorMsg = ref('')
 
@@ -643,8 +625,6 @@ const matchesCountLabel = computed(() => {
   return `${start}–${end} of ${total.value} series`
 })
 
-const isCompletedSelected = computed(() => selectedStatuses.value.includes('completed'))
-
 function toggleMulti<T>(arr: T[], value: T) {
   const idx = arr.indexOf(value)
   if (idx >= 0) {
@@ -652,11 +632,6 @@ function toggleMulti<T>(arr: T[], value: T) {
   } else {
     arr.push(value)
   }
-}
-
-function toggleCompletedFilter() {
-  toggleMulti(selectedStatuses.value, 'completed')
-  runSearch(1)
 }
 
 type TagFilterState = 'default' | 'included' | 'excluded'
