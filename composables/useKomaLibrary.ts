@@ -294,6 +294,17 @@ export function useKomaLibrary() {
     return state.value.progress[mangaId] || null
   }
 
+  // Drops a manga from Recently Read. Chapters already marked read are kept.
+  function removeProgress(mangaId: string) {
+    delete state.value.progress[mangaId]
+    persist()
+  }
+
+  function restoreProgress(progress: ReadingProgress) {
+    state.value.progress[progress.mangaId] = progress
+    persist()
+  }
+
   function saveChapterScroll(payload: Omit<ChapterScrollState, 'updatedAt'>) {
     if (!payload.chapterId) return
     if (!state.value.chapterScroll) {
@@ -540,6 +551,8 @@ export function useKomaLibrary() {
     markChapterRead,
     isChapterRead,
     getProgress,
+    removeProgress,
+    restoreProgress,
     getMangaReadBaseline,
     saveChapterScroll,
     getChapterScroll,
