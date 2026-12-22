@@ -25,7 +25,7 @@
         data-reader-hud="top"
         :data-hud-visible="hudVisible"
         :inert="!hudVisible"
-        class="reader-hud reader-hud-top p-gutter-sm flex items-center justify-between gap-gutter-sm z-30"
+        class="reader-float reader-hud reader-hud-top p-gutter-sm flex items-center justify-between gap-gutter-sm z-30"
         :class="[readerWidthClass, hudGlassClass]"
       >
         <button
@@ -269,7 +269,7 @@
         <Transition name="sheet">
           <div
             v-if="readerSettingsOpen"
-            class="fixed inset-x-gutter-md mx-auto z-40 pointer-events-none"
+            class="reader-float z-40 pointer-events-none"
             :class="readerWidthClass"
             :style="{ top: `${topHudExtent + 8}px` }"
           >
@@ -408,7 +408,7 @@
         data-reader-hud="bottom"
         :data-hud-visible="hudVisible"
         :inert="!hudVisible"
-        class="reader-hud reader-hud-bottom px-page-margin py-gutter-md flex items-center gap-gutter-md z-30"
+        class="reader-float reader-hud reader-hud-bottom px-page-margin py-gutter-md flex items-center gap-gutter-md z-30"
         :class="[readerWidthClass, hudGlassClass]"
       >
         <template v-if="!isVertical">

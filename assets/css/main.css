@@ -475,11 +475,14 @@
 }
 
 /* Reader menus: glass panels floating off the top and bottom edges */
-.reader-hud {
+.reader-float {
   --hud-gap: 12px;
   position: fixed;
-  inset-inline: var(--hud-gap);
+  left: max(var(--hud-gap), env(safe-area-inset-left));
+  right: max(var(--hud-gap), env(safe-area-inset-right));
   margin-inline: auto;
+}
+.reader-hud {
   border: 1px solid var(--hud-edge);
   border-radius: 24px;
   background-color: var(--hud-tint);
@@ -524,13 +527,13 @@
   transition: transform 280ms cubic-bezier(0.4, 0, 0.8, 0.6);
 }
 @media (prefers-reduced-motion: reduce) {
+  /* !important outranks the global reduced-motion reset, which would make this instant */
   .reader-hud {
-    transition: opacity 160ms ease-out;
+    transition: opacity 160ms ease-out !important;
   }
   .reader-hud[data-hud-visible='false'] {
     transform: none;
     opacity: 0;
-    transition: opacity 160ms ease-out;
   }
 }
 
