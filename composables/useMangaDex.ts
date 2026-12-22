@@ -517,7 +517,7 @@ export interface SearchMangaParams {
   ids?: string[]
 }
 
-export type DiscoveryFeedTab = 'recent' | 'completed' | 'trending' | 'rising'
+export type DiscoveryFeedTab = 'recent' | 'completed' | 'rising'
 
 export function useMangaDex() {
   const { getCachedJson, setCachedJson } = useDeviceCache()
@@ -785,19 +785,6 @@ export function useMangaDex() {
       return fetchRecentlyUpdatedFeed(page, pageSize, {
         ...options,
         statuses: ['completed'],
-      })
-    }
-    if (tab === 'trending') {
-      return searchManga({
-        limit: pageSize,
-        offset,
-        contentRatings: options.contentRatings,
-        excludedTagIds: options.excludedTagIds,
-        translatedLanguage: options.translatedLanguage,
-        hasAvailableChapters: options.hideUntranslated,
-        updatedAtSince: formatUtcDateParam(7),
-        orderBy: 'followedCount',
-        orderDir: 'desc',
       })
     }
     return searchManga({

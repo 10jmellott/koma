@@ -272,7 +272,6 @@ const homeContinueReading = computed(() =>
 const discoveryTabs = [
   { id: 'recent', label: 'Recently Updated' },
   { id: 'completed', label: 'Recently Completed' },
-  { id: 'trending', label: 'Trending' },
   { id: 'rising', label: 'Rising' },
 ]
 

@@ -4,7 +4,7 @@ An editorial, paper-and-ink manga discovery and reading web application powered 
 
 ## Features
 
-- **Reading Desk (Home)**: Continue-reading progress rail paired with time-windowed discovery feeds (`Trending 7d`, `Rising 60d`, `Completed Gems`).
+- **Reading Desk (Home)**: Continue-reading progress rail paired with time-windowed discovery feeds (`Recently Updated`, `Recently Completed`, `Rising 60d`).
 - **Advanced Search**: Live title search, tri-state (`+ include` / `− exclude` / `AND|OR`) tag matrix, sort/rating/status/demographic filters, and `Surprise Me` random discovery.
 - **Library & Updates**: A single shelf for the series you follow, plus a date-grouped Updates feed for what's on it.
 - **Series Details**: Hero metadata, clickable tags, scanlation group deduplication & preference, inline chapter gap detection, offline chapter caching, and similar series.
