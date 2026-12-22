@@ -86,16 +86,17 @@
                       ? 'bg-secondary-container border border-secondary-container text-on-secondary-container'
                       : 'bg-surface-container-low border border-outline-variant text-primary'
                   "
-                  @click="handleStatusCycle"
+                  :aria-pressed="Boolean(libraryEntry)"
+                  @click="toggleShelf(manga)"
                 >
                   <Transition name="icon-swap" mode="out-in">
                     <KomaIcon
-                      :key="libraryEntry ? libraryEntry.status : 'unsaved'"
+                      :key="libraryEntry ? 'on-shelf' : 'off-shelf'"
                       :name="libraryEntry ? 'bookmark_added' : 'bookmark_add'"
                       size-class="text-body-md"
                     />
                   </Transition>
-                  <span>{{ libraryEntry ? LIBRARY_STATUS_LABELS[libraryEntry.status] : 'Save' }}</span>
+                  <span>{{ libraryEntry ? 'On shelf' : 'Add to shelf' }}</span>
                 </button>
 
                 <NuxtLink
@@ -167,38 +168,6 @@
               {{ tag.name }}
             </NuxtLink>
           </div>
-
-          <!-- Shelf Assignment Bar (smoothly opens once saved to Library) -->
-          <KomaCollapse :open="Boolean(libraryEntry)">
-            <div
-              v-if="libraryEntry"
-              class="rounded-lg bg-surface-container-low border border-outline-variant p-gutter-sm flex flex-col gap-gutter-xs"
-            >
-              <div class="flex items-center justify-between">
-                <span class="font-label text-label-sm text-on-surface-variant">Assigned shelves</span>
-                <button
-                  type="button"
-                  class="font-label text-label-sm text-error active:scale-95 transition-transform duration-state-change"
-                  @click="removeFromLibrary(manga.id)"
-                >
-                  Remove
-                </button>
-              </div>
-              <div class="flex flex-wrap gap-1.5">
-                <KomaChip
-                  v-for="shelf in shelves"
-                  :key="shelf.id"
-                  interactive
-                  size="compact"
-                  :active="libraryEntry.shelfIds.includes(shelf.id)"
-                  :variant="libraryEntry.shelfIds.includes(shelf.id) ? 'primary' : 'default'"
-                  @click="toggleMangaShelf(manga.id, shelf.id)"
-                >
-                  {{ shelf.name }}
-                </KomaChip>
-              </div>
-            </div>
-          </KomaCollapse>
         </section>
 
         <!-- Volume-Grouped Chapter Section with Compact Group/Sort Controls -->
@@ -265,7 +234,6 @@
 
 <script setup lang="ts">
 import type { ChapterVolumeGroup, NormalizedChapter, NormalizedManga } from '~/types/mangadex'
-import { LIBRARY_STATUS_LABELS } from '~/composables/useKomaLibrary'
 import {
   formatContentRating,
   formatLanguageCode,
@@ -278,11 +246,8 @@ const mangaId = computed(() => String(route.params.id))
 
 const { settings } = useKomaSettings()
 const {
-  shelves,
   getEntry,
-  cycleStatus,
-  removeFromLibrary,
-  toggleMangaShelf,
+  toggleShelf,
   setPreferredGroup,
   getProgress,
   isChapterRead,
@@ -469,11 +434,6 @@ function expandDefaultVolume() {
     (entry): entry is ChapterVolumeGroup => entry.kind === 'volume',
   )
   expandedVolumeKeys.value = firstVolume ? new Set([firstVolume.key]) : new Set()
-}
-
-function handleStatusCycle() {
-  if (!manga.value) return
-  cycleStatus(manga.value)
 }
 
 function handleSelectPreferredGroup(groupId: string | null, groupName: string | null) {

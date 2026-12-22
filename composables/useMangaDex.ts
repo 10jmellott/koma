@@ -562,22 +562,14 @@ export function groupTimelineByVolume(
   let prevEdgeWhole: number | null = null
 
   for (const group of volumeGroups) {
-    const chapterItems = group.items.filter(
-      (i): i is Extract<ChapterTimelineItem, { kind: 'chapter' }> => i.kind === 'chapter',
+    // Unnumbered extras carry no position, so volume edges come from numbered chapters only
+    const wholeNumbers = group.items.flatMap((item) =>
+      item.kind === 'chapter' && item.primary.chapterNumeric !== null && item.primary.chapterNumeric >= 1
+        ? [Math.floor(item.primary.chapterNumeric)]
+        : [],
     )
-    const firstWhole =
-      chapterItems[0]?.primary.chapterNumeric !== null &&
-      chapterItems[0]?.primary.chapterNumeric !== undefined &&
-      chapterItems[0].primary.chapterNumeric >= 1
-        ? Math.floor(chapterItems[0].primary.chapterNumeric)
-        : null
-    const lastCh = chapterItems[chapterItems.length - 1]
-    const lastWhole =
-      lastCh?.primary.chapterNumeric !== null &&
-      lastCh?.primary.chapterNumeric !== undefined &&
-      lastCh.primary.chapterNumeric >= 1
-        ? Math.floor(lastCh.primary.chapterNumeric)
-        : null
+    const firstWhole = wholeNumbers[0] ?? null
+    const lastWhole = wholeNumbers[wholeNumbers.length - 1] ?? null
 
     if (prevEdgeWhole !== null && firstWhole !== null) {
       const crossGaps = buildMissingGapItems(
@@ -621,6 +613,8 @@ export interface SearchMangaParams {
   createdAtSince?: string
   ids?: string[]
 }
+
+export type DiscoveryFeedTab = 'recent' | 'completed' | 'trending' | 'rising'
 
 export function useMangaDex() {
   const { getCachedJson, setCachedJson } = useDeviceCache()
@@ -730,6 +724,7 @@ export function useMangaDex() {
       excludedTagIds?: string[]
       translatedLanguage?: string
       hideUntranslated?: boolean
+      statuses?: PublicationStatus[]
     },
   ): Promise<{
     items: NormalizedManga[]
@@ -741,10 +736,11 @@ export function useMangaDex() {
     const neededCount = offset + pageSize
     const ratings = options.contentRatings ?? []
     const excludedSet = new Set(options.excludedTagIds || [])
+    const requiredStatuses = new Set(options.statuses || [])
     const nowCutoff = Date.now() + 60 * 1000
 
     const seen = new Map<string, { mangaId: string; chapter: string | null; updatedAt: string }>()
-    const maxChapterBatches = 4
+    const maxChapterBatches = requiredStatuses.size > 0 ? 8 : 4
     let chapterOffset = 0
     let exhausted = false
 
@@ -771,6 +767,11 @@ export function useMangaDex() {
         const mangaRel = rawCh.relationships.find((r) => r.type === 'manga')
         if (!mangaRel?.id || seen.has(mangaRel.id)) continue
 
+        if (requiredStatuses.size > 0) {
+          const relStatus = mangaRel.attributes?.status as PublicationStatus | undefined
+          if (!relStatus || !requiredStatuses.has(relStatus)) continue
+        }
+
         if (excludedSet.size > 0) {
           const relTags = (mangaRel.attributes?.tags as Array<{ id?: string }> | undefined) || []
           if (relTags.some((t) => t.id && excludedSet.has(t.id))) continue
@@ -792,12 +793,26 @@ export function useMangaDex() {
         exhausted = true
         break
       }
-      if (seen.size >= neededCount && batch >= 0) {
+      if (seen.size > neededCount) {
         break
       }
     }
 
     const ordered = Array.from(seen.values())
+    if (!ordered.length && requiredStatuses.size > 0) {
+      return searchManga({
+        limit: pageSize,
+        offset,
+        contentRatings: ratings,
+        statuses: options.statuses,
+        excludedTagIds: options.excludedTagIds,
+        translatedLanguage: options.translatedLanguage,
+        hasAvailableChapters: options.hideUntranslated,
+        orderBy: 'latestUploadedChapter',
+        orderDir: 'desc',
+      })
+    }
+
     const pageSlice = ordered.slice(offset, offset + pageSize)
     if (!pageSlice.length) {
       return {
@@ -831,6 +846,7 @@ export function useMangaDex() {
     for (const entry of pageSlice) {
       const m = mangaById.get(entry.mangaId)
       if (!m) continue
+      if (requiredStatuses.size > 0 && !requiredStatuses.has(m.status)) continue
       items.push({
         ...m,
         lastChapter: entry.chapter || m.lastChapter,
@@ -848,7 +864,7 @@ export function useMangaDex() {
   }
 
   async function fetchDiscoveryFeed(
-    tab: 'recent' | 'trending' | 'rising',
+    tab: DiscoveryFeedTab,
     page: number,
     pageSize: number,
     options: {
@@ -861,6 +877,12 @@ export function useMangaDex() {
     const offset = (page - 1) * pageSize
     if (tab === 'recent') {
       return fetchRecentlyUpdatedFeed(page, pageSize, options)
+    }
+    if (tab === 'completed') {
+      return fetchRecentlyUpdatedFeed(page, pageSize, {
+        ...options,
+        statuses: ['completed'],
+      })
     }
     if (tab === 'trending') {
       return searchManga({
@@ -922,6 +944,7 @@ export function useMangaDex() {
       translatedLanguage?: string
       limit?: number
       offset?: number
+      orderBy?: 'chapter' | 'publishAt'
       orderDir?: 'asc' | 'desc'
       contentRatings?: ContentRating[]
       skipDeviceCache?: boolean
@@ -931,7 +954,7 @@ export function useMangaDex() {
     params.set('limit', String(opts?.limit ?? 100))
     params.set('offset', String(opts?.offset ?? 0))
     params.append('includes[]', 'scanlation_group')
-    params.set('order[chapter]', opts?.orderDir || 'desc')
+    params.set(`order[${opts?.orderBy ?? 'chapter'}]`, opts?.orderDir || 'desc')
     if (opts?.translatedLanguage) {
       params.append('translatedLanguage[]', opts.translatedLanguage)
     }
@@ -1010,13 +1033,28 @@ export function useMangaDex() {
     }
   }
 
-  async function fetchReadMangaFeeds(opts: {
+  async function fetchShelfFeeds(opts: {
     mangaIds: string[]
+    // Series with no numbered baseline: new chapters are found by date, so fetch the latest published
+    byPublishDateIds?: Set<string>
+    isStale?: () => boolean
     translatedLanguage?: string
     perMangaLimit?: number
   }): Promise<Record<string, { chapters: NormalizedChapter[]; total: number; manga?: NormalizedManga }>> {
-    const targets = Array.from(new Set(opts.mangaIds.filter(Boolean))).slice(0, 24)
+    const targets = Array.from(new Set(opts.mangaIds.filter(Boolean)))
     if (!targets.length) return {}
+
+    // Larger shelves load in spaced batches to stay under MangaDex rate limits
+    const batchSize = 24
+    if (targets.length > batchSize) {
+      const merged: Awaited<ReturnType<typeof fetchShelfFeeds>> = {}
+      for (let i = 0; i < targets.length; i += batchSize) {
+        if (i > 0) await new Promise((resolve) => setTimeout(resolve, 1000))
+        if (opts.isStale?.()) break
+        Object.assign(merged, await fetchShelfFeeds({ ...opts, mangaIds: targets.slice(i, i + batchSize) }))
+      }
+      return merged
+    }
 
     const allRatings: ContentRating[] = ['safe', 'suggestive', 'erotica', 'pornographic']
     const lang = opts.translatedLanguage || 'en'
@@ -1028,6 +1066,7 @@ export function useMangaDex() {
           fetchMangaFeed(mid, {
             translatedLanguage: lang,
             limit,
+            orderBy: opts.byPublishDateIds?.has(mid) ? 'publishAt' : 'chapter',
             orderDir: 'desc',
             contentRatings: allRatings,
             skipDeviceCache: true,
@@ -1164,7 +1203,7 @@ export function useMangaDex() {
     fetchMangaById,
     fetchMangaFeed,
     fetchLatestUpdates,
-    fetchReadMangaFeeds,
+    fetchShelfFeeds,
     fetchChapterById,
     fetchAtHomeServer,
     fetchSimilarManga,

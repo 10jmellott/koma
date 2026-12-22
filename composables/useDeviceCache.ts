@@ -1,6 +1,6 @@
 import type { ComputedRef, Ref } from 'vue'
 
-export type DeviceCacheType = 'pages' | 'thumbnails' | 'chapters'
+export type DeviceCacheType = 'thumbnails' | 'chapters'
 
 export interface CacheBucketStat {
   type: DeviceCacheType
@@ -22,13 +22,6 @@ const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000
 
 const CACHE_BUCKETS: Record<DeviceCacheType, CacheBucketConfig> = {
-  pages: {
-    type: 'pages',
-    cacheName: 'koma-cache-pages-v1',
-    label: 'Chapter Pages',
-    ttlLabel: 'Cached up to 7 days',
-    ttlMs: SEVEN_DAYS_MS,
-  },
   thumbnails: {
     type: 'thumbnails',
     cacheName: 'koma-cache-thumbnails-v1',
@@ -45,7 +38,7 @@ const CACHE_BUCKETS: Record<DeviceCacheType, CacheBucketConfig> = {
   },
 }
 
-const BUCKET_ORDER: DeviceCacheType[] = ['pages', 'thumbnails', 'chapters']
+const BUCKET_ORDER: DeviceCacheType[] = ['thumbnails', 'chapters']
 const HEADER_CACHED_AT = 'X-Koma-Cached-At'
 const HEADER_BYTES = 'X-Koma-Bytes'
 
@@ -147,7 +140,7 @@ export function useDeviceCache(): {
   stats: Ref<CacheBucketStat[]>
   totalBytes: ComputedRef<number>
   loadingStats: Ref<boolean>
-  fetchCachedImageUrl(type: 'pages' | 'thumbnails', url: string): Promise<{ url: string; fromCache: boolean; isBlob: boolean }>
+  fetchCachedThumbnailUrl(url: string): Promise<{ url: string; fromCache: boolean; isBlob: boolean }>
   getCachedJson<T>(key: string): Promise<T | null>
   setCachedJson(key: string, data: unknown): Promise<void>
   refreshStats(): Promise<CacheBucketStat[]>
@@ -159,16 +152,15 @@ export function useDeviceCache(): {
 
   const totalBytes = computed(() => stats.value.reduce((sum, bucket) => sum + bucket.bytes, 0))
 
-  async function fetchCachedImageUrl(
-    type: 'pages' | 'thumbnails',
+  async function fetchCachedThumbnailUrl(
     url: string,
   ): Promise<{ url: string; fromCache: boolean; isBlob: boolean }> {
     if (!url || url.startsWith('blob:') || url.startsWith('data:') || !isCacheAvailable()) {
       return { url, fromCache: false, isBlob: false }
     }
 
-    const config = CACHE_BUCKETS[type]
-    const cacheKey = buildCacheKey(type, url)
+    const config = CACHE_BUCKETS.thumbnails
+    const cacheKey = buildCacheKey('thumbnails', url)
 
     try {
       const cache = await window.caches.open(config.cacheName)
@@ -323,7 +315,7 @@ export function useDeviceCache(): {
     stats,
     totalBytes,
     loadingStats,
-    fetchCachedImageUrl,
+    fetchCachedThumbnailUrl,
     getCachedJson,
     setCachedJson,
     refreshStats,

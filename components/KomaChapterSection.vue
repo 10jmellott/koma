@@ -1,8 +1,8 @@
 <template>
   <section aria-labelledby="chapters-heading" class="flex flex-col gap-3.5">
     <!-- Section Header + Compact Controls -->
-    <div class="flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2 min-w-0">
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="flex items-center gap-2 shrink-0">
         <h2 id="chapters-heading" class="font-title text-title-md tracking-tight text-on-surface">
           Chapters
         </h2>
@@ -15,15 +15,16 @@
         </span>
       </div>
 
-      <div class="flex items-center gap-1.5 shrink-0">
+      <!-- Drops to its own row when a long group name leaves no room beside the heading -->
+      <div class="ml-auto flex items-center gap-1.5 shrink-0">
         <!-- Compact Scanlation Group Popover Trigger -->
         <template v-if="availableGroups.length > 1">
           <button
             ref="filterTriggerRef"
             :id="triggerId"
             type="button"
-            :commandfor="popoverId"
-            command="toggle-popover"
+            :popovertarget="popoverId"
+            popovertargetaction="toggle"
             aria-haspopup="true"
             :aria-expanded="filterOpen"
             :aria-label="filterTriggerAriaLabel"
@@ -672,23 +673,12 @@ function handleVolumeToggle(key: string, event: Event) {
   emit('toggle-volume', key, detailsEl.open)
 }
 
-function supportsInvokerCommands(): boolean {
-  return (
-    typeof HTMLButtonElement !== 'undefined' &&
-    Object.hasOwn(HTMLButtonElement.prototype, 'commandForElement')
-  )
-}
-
 function supportsAnchorPositioning(): boolean {
   return typeof CSS !== 'undefined' && CSS.supports('position-area: block-end')
 }
 
 function supportsImplicitAnchor(): boolean {
-  return (
-    supportsInvokerCommands() &&
-    typeof ToggleEvent !== 'undefined' &&
-    'source' in ToggleEvent.prototype
-  )
+  return typeof ToggleEvent !== 'undefined' && 'source' in ToggleEvent.prototype
 }
 
 function positionPopoverFallback() {
@@ -755,20 +745,8 @@ function closePopover(restoreFocus = false) {
 }
 
 function handleFilterTriggerClick() {
-  // Native invoker commands handle toggling when supported
-  if (hasPopoverApi.value && supportsInvokerCommands()) return
-  const popover = filterPopoverRef.value
-  if (!popover) return
-  if (hasPopoverApi.value && typeof popover.togglePopover === 'function') {
-    try {
-      ;(popover as HTMLElement & { togglePopover: (opts?: { source?: HTMLElement }) => void }).togglePopover(
-        filterTriggerRef.value ? { source: filterTriggerRef.value } : undefined,
-      )
-    } catch {
-      popover.togglePopover()
-    }
-    return
-  }
+  // popovertarget toggles natively wherever the Popover API exists
+  if (hasPopoverApi.value) return
 
   // Fallback path when the native Popover API is unavailable
   const nextOpen = !filterOpen.value

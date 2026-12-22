@@ -6,97 +6,71 @@
   >
     <div
       class="min-h-screen mx-auto flex flex-col justify-between transition-all duration-surface-enter"
-      :class="isDoubleSpreadActive ? 'max-w-5xl' : 'max-w-md sm:max-w-xl md:max-w-3xl'"
+      :class="readerWidthClass"
     >
+      <!-- Keyboard-accessible reveal control when HUD is hidden -->
+      <button
+        v-if="!hudVisible"
+        type="button"
+        class="sr-only focus:not-sr-only focus:fixed focus:top-gutter-sm focus:left-1/2 focus:-translate-x-1/2 focus:z-50 rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm shadow-md"
+        :class="hudActiveBtnClass"
+        @click="revealHudWithFocus"
+      >
+        Show reader controls
+      </button>
+
       <!-- Minimalist Top HUD -->
       <header
+        ref="topHudRef"
         data-reader-hud="top"
         :data-hud-visible="hudVisible"
-        class="px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm border-b sticky top-0 z-30 transition-all duration-surface-enter ease-surface-enter"
-        :class="[hudSurfaceClass, hudVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-full pointer-events-none']"
+        :inert="!hudVisible"
+        class="fixed top-0 inset-x-0 mx-auto px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm border-b z-30 transition-all duration-surface-enter ease-surface-enter"
+        :class="[readerWidthClass, hudSurfaceClass, hudVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-full pointer-events-none']"
       >
-        <div class="flex items-center gap-gutter-sm min-w-0">
-          <button
-            type="button"
-            aria-label="Back to chapter select"
-            class="inline-flex items-center justify-center w-9 h-9 rounded-full active:scale-95 transition-all duration-state-change shrink-0"
-            :class="hudBtnClass"
-            @click="goUp()"
-          >
-            <KomaIcon name="arrow_back" size-class="text-title-md" />
-          </button>
-          <NuxtLink to="/" aria-label="Koma home" class="shrink-0">
-            <KomaLogo size="sm" />
-          </NuxtLink>
-          <div class="flex flex-col min-w-0">
-            <h1 class="font-title text-title-sm line-clamp-1" :class="hudTextClass">
-              {{ headerTitle }}
-            </h1>
-            <span class="font-body text-body-sm line-clamp-1" :class="hudMutedClass">
-              {{ headerSubtitle }}
-            </span>
-          </div>
-        </div>
+        <button
+          ref="backBtnRef"
+          type="button"
+          aria-label="Back to chapter select"
+          class="inline-flex items-center justify-center w-9 h-9 rounded-full active:scale-95 transition-all duration-state-change shrink-0"
+          :class="hudBtnClass"
+          @click="goUp()"
+        >
+          <KomaIcon name="arrow_back" size-class="text-title-md" />
+        </button>
 
-        <div class="flex items-center gap-gutter-xs shrink-0">
-          <button
-            type="button"
-            class="rounded-full border px-gutter-sm py-gutter-xs font-label text-label-sm transition-colors duration-state-change"
-            :class="hudPillClass"
-            @click="toggleVerticalMode"
-          >
-            {{ isVertical ? 'Paged' : 'Vertical' }}
-          </button>
+        <h1 class="flex-1 min-w-0 font-title text-title-sm line-clamp-2" :class="hudTextClass">
+          {{ headerTitle }}
+        </h1>
 
-          <button
-            v-if="!isVertical"
-            type="button"
-            class="rounded-full border px-gutter-sm py-gutter-xs font-label text-label-sm transition-colors duration-state-change"
-            :class="hudPillClass"
-            @click="toggleDirection"
-          >
-            {{ isRtl ? 'RTL' : 'LTR' }}
-          </button>
-
-          <button
-            type="button"
-            :aria-expanded="ergonomicsOpen"
-            aria-controls="ergonomics-sheet"
-            aria-label="Reader ergonomics settings"
-            class="inline-flex items-center justify-center w-9 h-9 rounded-full active:scale-95 transition-all duration-state-change"
-            :class="ergonomicsOpen ? hudActiveBtnClass : hudBtnClass"
-            @click="ergonomicsOpen = !ergonomicsOpen"
-          >
-            <KomaIcon name="tune" size-class="text-title-sm" />
-          </button>
-        </div>
+        <button
+          ref="settingsBtnRef"
+          type="button"
+          :aria-expanded="readerSettingsOpen"
+          aria-controls="reader-settings-sheet"
+          aria-label="Reader settings"
+          class="inline-flex items-center justify-center w-9 h-9 rounded-full active:scale-95 transition-all duration-state-change shrink-0"
+          :class="readerSettingsOpen ? hudActiveBtnClass : hudBtnClass"
+          @click="readerSettingsOpen = !readerSettingsOpen"
+        >
+          <KomaIcon name="tune" size-class="text-title-sm" />
+        </button>
       </header>
 
       <!-- Main Reading Canvas -->
       <main class="flex-1 flex flex-col justify-center relative">
-        <!-- Night Tint / Dimming Overlay -->
-        <div
-          v-if="dimOverlayOpacity > 0"
-          aria-hidden="true"
-          class="fixed inset-0 pointer-events-none z-20 transition-opacity duration-state-change"
-          :style="{
-            backgroundColor: '#1a1208',
-            opacity: dimOverlayOpacity,
-          }"
-        />
-
-        <!-- Loading Chapter State -->
-        <div v-if="loading" class="px-page-margin py-section flex flex-col items-center justify-center gap-gutter-md">
+        <!-- Chapter Loader: stays up until the first page in view has image data, then fades off -->
+        <Transition name="reader-loader">
           <div
-            class="w-full aspect-[3/4] max-w-md rounded-sm border flex flex-col items-center justify-center gap-gutter-md relative overflow-hidden p-gutter-xl"
-            :class="skeletonBoxClass"
+            v-if="chapterLoaderVisible"
+            class="fixed inset-0 z-10 flex flex-col items-center justify-center gap-gutter-md pointer-events-none"
           >
-            <div class="absolute inset-0 animate-pulse bg-current opacity-[0.04] pointer-events-none" />
             <KomaSpinner size="lg" :class="hudAccentClass" />
-            <div class="w-1/2 h-2 rounded-full bg-current opacity-15 animate-pulse" />
             <span class="font-mono text-mono-sm tabular-nums opacity-75">Loading chapter pages…</span>
           </div>
-        </div>
+        </Transition>
+
+        <template v-if="loading" />
 
         <!-- External Chapter Notice -->
         <div v-else-if="chapter?.externalUrl" class="px-page-margin py-section">
@@ -141,8 +115,12 @@
         <!-- CONTINUOUS VERTICAL SCROLL MODE -->
         <div
           v-else-if="isVertical"
-          class="flex-1 flex flex-col px-0"
-          :class="settings.verticalPageGap === 'seamless' ? 'gap-0 py-0' : 'gap-gutter-xs py-gutter-xs'"
+          class="flex-1 flex flex-col px-0 transition-[padding-bottom,opacity] duration-surface-enter ease-surface-enter"
+          :class="[
+            settings.verticalPageGap === 'seamless' ? 'gap-0 pt-0' : 'gap-gutter-xs pt-gutter-xs',
+            chapterLoaderVisible ? 'opacity-0' : 'opacity-100',
+          ]"
+          :style="verticalContainerStyle"
           @click="toggleHud"
         >
           <div
@@ -151,10 +129,7 @@
             :ref="(el) => setVerticalPageRef(el as HTMLElement | null, idx)"
             :data-page-index="idx"
             class="w-full overflow-hidden flex items-center justify-center relative"
-            :class="[
-              !loadedPages.has(idx) ? pageSkeletonBgClass : '',
-              !loadedPages.has(idx) && !failedPages.has(idx) ? 'min-h-[340px]' : '',
-            ]"
+            :class="!loadedPages.has(idx) && !failedPages.has(idx) ? 'min-h-[340px]' : ''"
           >
             <img
               v-if="!failedPages.has(idx) && resolvedPageUrls[idx]"
@@ -166,21 +141,18 @@
               class="block transition-all duration-surface-enter"
               :class="[
                 pageFitImgClass,
-                settings.autoCropMargins ? 'scale-[1.03]' : '',
                 loadedPages.has(idx) ? 'opacity-100' : 'opacity-0',
               ]"
               @load="onPageLoaded(idx)"
               @error="onPageError(idx)"
             >
 
-            <!-- Lazy Skeleton + Spinner Overlay -->
+            <!-- Per-page loader, once the chapter loader is gone -->
             <div
-              v-if="!loadedPages.has(idx) && !failedPages.has(idx)"
+              v-if="!chapterLoaderVisible && !loadedPages.has(idx) && !failedPages.has(idx)"
               class="absolute inset-0 flex flex-col items-center justify-center gap-gutter-sm p-gutter-xl"
             >
-              <div class="absolute inset-0 animate-pulse bg-current opacity-[0.04] pointer-events-none" />
               <KomaSpinner size="lg" :class="hudAccentClass" />
-              <div class="w-1/2 h-2 rounded-full bg-current opacity-15 animate-pulse" />
               <span class="font-mono text-mono-sm tabular-nums opacity-70">
                 Loading page {{ idx + 1 }} / {{ pageUrls.length }}…
               </span>
@@ -242,10 +214,7 @@
         >
           <div
             class="w-full relative overflow-hidden flex items-center justify-center min-h-[60vh]"
-            :class="[
-              displayedPagedIndices.some((idx) => !loadedPages.has(idx)) ? pageSkeletonBgClass : '',
-              isRtl && displayedPagedIndices.length > 1 ? 'flex-row-reverse' : 'flex-row',
-            ]"
+            :class="isRtl && displayedPagedIndices.length > 1 ? 'flex-row-reverse' : 'flex-row'"
             @click.stop="onPagedCanvasTap"
           >
             <template v-for="idx in displayedPagedIndices" :key="`${chapterId}-p-${idx}-${retryNonce[idx] || 0}`">
@@ -259,7 +228,6 @@
                   class="block transition-all duration-surface-enter ease-surface-enter"
                   :class="[
                     pageFitImgClass,
-                    settings.autoCropMargins ? 'scale-[1.03]' : '',
                     loadedPages.has(idx) ? 'opacity-100' : 'opacity-0',
                   ]"
                   @load="onPageLoaded(idx)"
@@ -267,12 +235,10 @@
                 >
 
                 <div
-                  v-if="!loadedPages.has(idx) && !failedPages.has(idx)"
+                  v-if="!chapterLoaderVisible && !loadedPages.has(idx) && !failedPages.has(idx)"
                   class="absolute inset-0 flex flex-col items-center justify-center gap-gutter-sm p-gutter-xl"
                 >
-                  <div class="absolute inset-0 animate-pulse bg-current opacity-[0.04] pointer-events-none" />
                   <KomaSpinner size="lg" :class="hudAccentClass" />
-                  <div class="w-1/2 h-2 rounded-full bg-current opacity-15 animate-pulse" />
                   <span class="font-mono text-mono-sm tabular-nums opacity-70">
                     Loading page {{ idx + 1 }} / {{ pageUrls.length }}…
                   </span>
@@ -299,22 +265,42 @@
           </div>
         </div>
 
-        <!-- Ergonomics Controls Sheet -->
+        <!-- Reader Settings Sheet -->
         <Transition name="sheet">
-          <section
-            v-if="ergonomicsOpen"
-            id="ergonomics-sheet"
-            aria-labelledby="ergonomics-heading"
-            class="mx-gutter-sm mb-gutter-md rounded-lg border p-gutter-md flex flex-col gap-gutter-md z-30"
-            :class="hudSurfaceClass"
+          <div
+            v-if="readerSettingsOpen"
+            class="fixed inset-x-0 mx-auto px-gutter-sm z-40 pointer-events-none"
+            :class="readerWidthClass"
+            :style="{ top: `${topHudHeight + 8}px` }"
           >
-            <div class="flex items-center justify-between border-b pb-gutter-sm" :class="hudBorderClass">
-              <h2 id="ergonomics-heading" class="font-title text-title-sm" :class="hudTextClass">
-                {{ isVertical ? 'Vertical Ergonomics' : 'Reader Ergonomics' }}
+            <section
+              id="reader-settings-sheet"
+              aria-labelledby="reader-settings-heading"
+              class="pointer-events-auto rounded-lg border p-gutter-md flex flex-col gap-gutter-md shadow-lg max-h-[calc(100dvh-160px)] overflow-y-auto"
+              :class="hudSurfaceClass"
+              @click.stop
+            >
+            <div class="border-b pb-gutter-sm" :class="hudBorderClass">
+              <h2 id="reader-settings-heading" class="font-title text-title-sm" :class="hudTextClass">
+                Reader settings
               </h2>
-              <span class="font-mono text-mono-sm" :class="hudAccentClass">
-                {{ isOfflineMode ? 'Offline mode' : isVertical ? 'Continuous' : isRtl ? 'Right to Left' : 'Left to Right' }}
-              </span>
+            </div>
+
+            <!-- Reading Mode -->
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-label text-label-sm" :class="hudMutedClass">Reading mode</span>
+              <div class="flex items-center gap-gutter-xs">
+                <button
+                  v-for="mode in readerModeOptions"
+                  :key="mode.value"
+                  type="button"
+                  class="rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm transition-colors duration-state-change"
+                  :class="settings.readerMode === mode.value ? hudActiveBtnClass : hudPillClass"
+                  @click="updateSetting('readerMode', mode.value)"
+                >
+                  {{ mode.label }}
+                </button>
+              </div>
             </div>
 
             <!-- Background Color -->
@@ -357,23 +343,8 @@
               </div>
             </div>
 
-            <!-- Spread & Margins -->
+            <!-- Spread & Data Saver -->
             <div class="flex flex-col divide-y" :class="hudDivideClass">
-              <div class="py-gutter-xs flex items-center justify-between gap-gutter-sm">
-                <div class="flex flex-col">
-                  <span class="font-label text-label-lg" :class="hudTextClass">Auto-crop white margins</span>
-                  <span class="font-body text-body-sm" :class="hudMutedClass">Trim scanner borders automatically</span>
-                </div>
-                <button
-                  type="button"
-                  class="rounded-full border px-gutter-sm py-0.5 font-mono text-mono-sm transition-colors duration-state-change"
-                  :class="settings.autoCropMargins ? hudAccentPillClass : hudPillClass"
-                  @click="updateSetting('autoCropMargins', !settings.autoCropMargins)"
-                >
-                  {{ settings.autoCropMargins ? 'ON' : 'OFF' }}
-                </button>
-              </div>
-
               <div v-if="!isVertical" class="py-gutter-xs flex items-center justify-between gap-gutter-sm">
                 <div class="flex flex-col">
                   <span class="font-label text-label-lg" :class="hudTextClass">Double-page spread (Tablet)</span>
@@ -405,26 +376,6 @@
               </div>
             </div>
 
-            <!-- Night Brightness Tint Slider -->
-            <div class="flex flex-col gap-gutter-xs">
-              <div class="flex items-center justify-between">
-                <span class="font-label text-label-sm" :class="hudMutedClass">Night tint &amp; brightness</span>
-                <span class="font-mono text-mono-sm tabular-nums" :class="hudTextClass">
-                  {{ settings.nightBrightness }}%
-                </span>
-              </div>
-              <input
-                type="range"
-                min="40"
-                max="100"
-                step="5"
-                :value="settings.nightBrightness"
-                aria-label="Night tint and brightness"
-                class="w-full accent-[#F5BC72] cursor-pointer"
-                @input="updateSetting('nightBrightness', Number(($event.target as HTMLInputElement).value))"
-              >
-            </div>
-
             <!-- Offline Cache Action -->
             <div class="pt-gutter-xs border-t flex items-center justify-between gap-gutter-sm" :class="hudBorderClass">
               <span class="font-body text-body-sm" :class="hudMutedClass">
@@ -446,16 +397,19 @@
                 }}
               </button>
             </div>
-          </section>
+            </section>
+          </div>
         </Transition>
       </main>
 
       <!-- Minimalist Bottom HUD -->
       <footer
+        ref="bottomHudRef"
         data-reader-hud="bottom"
         :data-hud-visible="hudVisible"
-        class="px-page-margin py-gutter-md border-t flex items-center gap-gutter-md sticky bottom-0 z-30 pb-safe transition-all duration-surface-enter ease-surface-enter"
-        :class="[hudSurfaceClass, hudVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none']"
+        :inert="!hudVisible"
+        class="fixed bottom-0 inset-x-0 mx-auto px-page-margin py-gutter-md border-t flex items-center gap-gutter-md z-30 pb-safe transition-all duration-surface-enter ease-surface-enter"
+        :class="[readerWidthClass, hudSurfaceClass, hudVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none']"
       >
         <template v-if="!isVertical">
           <button
@@ -554,7 +508,7 @@
                 Prev Ch. {{ prevChapter.chapter || '' }}
               </NuxtLink>
               <span
-                class="font-mono text-mono-sm tabular-nums truncate"
+                class="font-mono text-mono-sm tabular-nums min-w-0 truncate"
                 :class="[hudMutedClass, prevChapter ? 'text-center' : 'text-left']"
               >
                 Page {{ currentPage }} / {{ pageUrls.length || 1 }}
@@ -607,7 +561,6 @@ const {
   getOfflineChapterPages,
   enqueueChapterDownload,
 } = useOfflineDownloads()
-const { fetchCachedImageUrl } = useDeviceCache()
 const { fetchChapterById, fetchMangaById, fetchMangaFeed, fetchAtHomeServer } = useMangaDex()
 
 const chapter = ref<NormalizedChapter | null>(null)
@@ -623,11 +576,24 @@ const loading = ref(true)
 const errorMsg = ref('')
 const currentPage = ref(1)
 const hudVisible = ref(true)
-const ergonomicsOpen = ref(false)
+const readerSettingsOpen = ref(false)
+const topHudRef = ref<HTMLElement | null>(null)
+const bottomHudRef = ref<HTMLElement | null>(null)
+const backBtnRef = ref<HTMLButtonElement | null>(null)
+const settingsBtnRef = ref<HTMLButtonElement | null>(null)
+const topHudHeight = ref(0)
+const bottomHudHeight = ref(0)
 const loadedPages = ref<Set<number>>(new Set())
+const chapterRevealed = ref(false)
 const failedPages = ref<Set<number>>(new Set())
 const retryNonce = ref<Record<number, number>>({})
 const viewportWidth = ref(import.meta.client ? window.innerWidth : 390)
+
+const readerModeOptions = [
+  { value: 'vertical' as const, label: 'Vertical' },
+  { value: 'paged-rtl' as const, label: 'RTL' },
+  { value: 'paged-ltr' as const, label: 'LTR' },
+]
 
 const bgOptions = [
   { value: 'dark' as const, label: 'Dark' },
@@ -657,6 +623,18 @@ const isDoubleSpreadActive = computed(() => {
   return viewportWidth.value >= 900
 })
 
+const readerWidthClass = computed(() =>
+  isDoubleSpreadActive.value ? 'max-w-5xl' : 'max-w-md sm:max-w-xl md:max-w-3xl',
+)
+
+const verticalContainerStyle = computed(() => {
+  const baseBottom = settings.value.verticalPageGap === 'seamless' ? 0 : 4
+  if (hudVisible.value && bottomHudHeight.value > 0) {
+    return { paddingBottom: `${baseBottom + bottomHudHeight.value}px` }
+  }
+  return { paddingBottom: `calc(${baseBottom}px + env(safe-area-inset-bottom))` }
+})
+
 const displayedPagedIndices = computed(() => {
   if (!pageUrls.value.length) return []
   const firstIdx = Math.max(0, Math.min(pageUrls.value.length - 1, currentPage.value - 1))
@@ -672,12 +650,6 @@ const progressPercent = computed(() => {
   if (!pageUrls.value.length) return 0
   if (isVertical.value) return verticalScrollPercent.value
   return Math.min(100, Math.round((currentPage.value / pageUrls.value.length) * 100))
-})
-
-const dimOverlayOpacity = computed(() => {
-  const b = settings.value.nightBrightness
-  if (b >= 100) return 0
-  return Number(((100 - b) / 140).toFixed(2))
 })
 
 const currentDownloadJob = computed(() => getJobForChapter(chapterId.value))
@@ -699,15 +671,6 @@ const headerTitle = computed(() => {
   const mTitle = manga.value?.title || chapter.value?.mangaTitle || 'Reader'
   const chPart = chapter.value?.chapter ? `Ch. ${chapter.value.chapter}` : 'Oneshot'
   return `${mTitle} · ${chPart}`
-})
-
-const headerSubtitle = computed(() => {
-  const parts: string[] = []
-  if (isOfflineMode.value) parts.push('Cached offline')
-  else if (isVertical.value) parts.push('Vertical scroll')
-  else parts.push(settings.value.dataSaver ? 'Data saver' : 'Paged')
-  parts.push(`Auto-crop ${settings.value.autoCropMargins ? 'ON' : 'OFF'}`)
-  return parts.join(' · ')
 })
 
 useHead(() => ({
@@ -760,14 +723,6 @@ const hudAccentPillClass = computed(() =>
   isDarkCanvas.value
     ? 'bg-[#A0CAFC]/15 text-[#A0CAFC] border border-[#A0CAFC]/35'
     : 'bg-primary/15 text-primary border border-primary/35',
-)
-const skeletonBoxClass = computed(() =>
-  isDarkCanvas.value
-    ? 'border-[#42474F] bg-[#1E2023]'
-    : 'border-outline-variant bg-surface-container',
-)
-const pageSkeletonBgClass = computed(() =>
-  isDarkCanvas.value ? 'bg-[#1E2023]' : 'bg-surface-container',
 )
 const progressTrackClass = computed(() =>
   isDarkCanvas.value ? 'bg-[#333538]' : 'bg-surface-container-highest',
@@ -910,12 +865,19 @@ function cancelPendingRestore() {
 
 let progressRafId: number | null = null
 
+function getVerticalScrollMetrics() {
+  const docHeight = document.documentElement.scrollHeight
+  const viewportHeight = window.innerHeight
+  const maxScroll = Math.max(0, docHeight - viewportHeight)
+  const reservedBottom = isVertical.value && hudVisible.value ? bottomHudHeight.value : 0
+  const baseMaxScroll = Math.max(0, maxScroll - reservedBottom)
+  return { docHeight, viewportHeight, maxScroll, baseMaxScroll }
+}
+
 function updateVerticalProgress() {
   if (!import.meta.client || !isVertical.value || loading.value || !pageUrls.value.length) return
   const y = Math.max(0, window.scrollY)
-  const docHeight = document.documentElement.scrollHeight
-  const vh = window.innerHeight
-  const maxScroll = Math.max(0, docHeight - vh)
+  const { viewportHeight: vh, maxScroll, baseMaxScroll } = getVerticalScrollMetrics()
 
   if (maxScroll <= 0) {
     verticalScrollPercent.value = 100
@@ -927,7 +889,7 @@ function updateVerticalProgress() {
 
   if (pendingRestore.value) return
 
-  if (maxScroll > 0 && y >= maxScroll - 24) {
+  if (baseMaxScroll > 0 && y >= baseMaxScroll - 24) {
     currentPage.value = pageUrls.value.length
     return
   }
@@ -1098,9 +1060,17 @@ function handlePageHide() {
 }
 
 function setHudVisible(visible: boolean) {
+  const changed = hudVisible.value !== visible
+  if (changed && import.meta.client && isVertical.value) {
+    const y = Math.max(0, window.scrollY)
+    const { baseMaxScroll } = getVerticalScrollMetrics()
+    if (y >= baseMaxScroll - bottomHudHeight.value - 24) {
+      suppressScrollUntil = Math.max(suppressScrollUntil, Date.now() + 300)
+    }
+  }
   hudVisible.value = visible
   if (!visible) {
-    ergonomicsOpen.value = false
+    readerSettingsOpen.value = false
   }
 }
 
@@ -1149,8 +1119,8 @@ function handleScroll() {
   // Record exact scroll depth continuously in vertical mode
   scheduleScrollPersist()
 
-  // Keep HUD visible while user is adjusting the ergonomics sheet
-  if (ergonomicsOpen.value) {
+  // Keep HUD visible while user is adjusting the reader settings sheet
+  if (readerSettingsOpen.value) {
     lastScrollY = y
     return
   }
@@ -1269,14 +1239,6 @@ function onTouchEnd(ev: TouchEvent) {
   }
 }
 
-function toggleVerticalMode() {
-  updateSetting('readerMode', isVertical.value ? 'paged-rtl' : 'vertical')
-}
-
-function toggleDirection() {
-  updateSetting('readerMode', isRtl.value ? 'paged-ltr' : 'paged-rtl')
-}
-
 function cycleDoubleSpread() {
   const order = ['auto', 'on', 'off'] as const
   const next = order[(order.indexOf(settings.value.doublePageSpread) + 1) % order.length]
@@ -1300,6 +1262,27 @@ function toggleDataSaver() {
     hydratePagesForCurrentPosition()
   }
 }
+
+// Pages the chapter opens on: the visible spread in paged mode, or the resume/current
+// page in vertical mode (later ones are prefetched and may be below the fold).
+const openingPageIndices = computed(() => {
+  if (!isVertical.value) return displayedPagedIndices.value
+  return [pendingRestore.value?.anchorPageIndex ?? currentPage.value - 1]
+})
+
+// Latches per chapter so later pages use their own loader instead of the chapter one
+watch(
+  () => openingPageIndices.value.some((idx) => loadedPages.value.has(idx) || failedPages.value.has(idx)),
+  (ready) => {
+    if (ready) chapterRevealed.value = true
+  },
+)
+
+const chapterLoaderVisible = computed(() => {
+  if (loading.value) return true
+  if (errorMsg.value || chapter.value?.externalUrl || !pageUrls.value.length) return false
+  return !chapterRevealed.value
+})
 
 function onPageLoaded(idx: number) {
   const next = new Set(loadedPages.value)
@@ -1365,9 +1348,18 @@ async function downloadCurrentChapter() {
   })
 }
 
-// Progressive 7-day device page caching via Cache API
+// Progressive page loading. Pages are held in memory for the open chapter only:
+// 'no-store' keeps these large images out of the browser's HTTP cache too.
 let loadSessionId = 0
 const resolvingIndices = new Set<number>()
+
+async function fetchPageBlobUrl(url: string): Promise<string> {
+  const resp = await fetch(url, { cache: 'no-store', referrerPolicy: 'no-referrer' })
+  if (!resp.ok) throw new Error(`Failed to fetch page (${resp.status})`)
+  const blob = await resp.blob()
+  if (blob.size === 0) throw new Error('Empty page image')
+  return URL.createObjectURL(blob)
+}
 
 async function ensurePageResolved(idx: number): Promise<string | null> {
   if (!import.meta.client) return null
@@ -1382,24 +1374,29 @@ async function ensurePageResolved(idx: number): Promise<string | null> {
   const session = loadSessionId
   resolvingIndices.add(idx)
   try {
-    const res = await fetchCachedImageUrl('pages', rawUrl)
+    // One automatic retry covers transient failures before showing the retry UI
+    const blobUrl = await fetchPageBlobUrl(rawUrl).catch(() => {
+      if (session !== loadSessionId) throw new Error('Chapter changed')
+      return fetchPageBlobUrl(rawUrl)
+    })
     if (session !== loadSessionId) {
-      if (res.isBlob) URL.revokeObjectURL(res.url)
+      URL.revokeObjectURL(blobUrl)
       return null
     }
-    if (res.isBlob) {
-      blobUrlsToRevoke.value.push(res.url)
+    blobUrlsToRevoke.value.push(blobUrl)
+    const next = resolvedPageUrls.value.slice()
+    next[idx] = blobUrl
+    resolvedPageUrls.value = next
+    if (failedPages.value.has(idx)) {
+      const nextFailed = new Set(failedPages.value)
+      nextFailed.delete(idx)
+      failedPages.value = nextFailed
     }
-    const next = resolvedPageUrls.value.slice()
-    next[idx] = res.url
-    resolvedPageUrls.value = next
-    return res.url
+    return blobUrl
   } catch {
-    if (session !== loadSessionId) return null
-    const next = resolvedPageUrls.value.slice()
-    next[idx] = rawUrl
-    resolvedPageUrls.value = next
-    return rawUrl
+    // Don't fall back to the raw URL: an <img> request would go through the HTTP cache
+    if (session === loadSessionId) onPageError(idx)
+    return null
   } finally {
     if (session === loadSessionId) {
       resolvingIndices.delete(idx)
@@ -1451,7 +1448,7 @@ function hydratePagesForCurrentPosition() {
     return
   }
 
-  // Paged mode: immediately resolve visible pages, then cache + warm next 3 pages
+  // Paged mode: immediately resolve visible pages, then load + warm next 3 pages
   const visible = displayedPagedIndices.value
   for (const idx of visible) {
     void ensurePageResolved(idx)
@@ -1522,7 +1519,7 @@ watch(displayedPagedIndices, () => {
   }
 })
 
-// Vertical Scroll IntersectionObserver for progressive cache hydration
+// Vertical Scroll IntersectionObserver for progressive page loading
 let resolveObserver: IntersectionObserver | null = null
 const verticalRefs = new Map<number, HTMLElement>()
 
@@ -1588,6 +1585,7 @@ async function loadChapter(skipScrollRestore = false) {
   resolvedPageUrls.value = []
   loadedPages.value = new Set()
   failedPages.value = new Set()
+  chapterRevealed.value = false
   isOfflineMode.value = false
   verticalScrollPercent.value = 0
 
@@ -1716,7 +1714,55 @@ async function loadChapter(skipScrollRestore = false) {
   }
 }
 
+function revealHudWithFocus() {
+  setHudVisible(true)
+  scrollAccum = 0
+  lastScrollDir = null
+  if (import.meta.client) {
+    lastScrollY = Math.max(0, window.scrollY)
+  }
+  nextTick(() => {
+    backBtnRef.value?.focus()
+  })
+}
+
 function handleKeydown(ev: KeyboardEvent) {
+  if (ev.key === 'Escape') {
+    if (readerSettingsOpen.value) {
+      ev.preventDefault()
+      readerSettingsOpen.value = false
+      nextTick(() => {
+        settingsBtnRef.value?.focus()
+      })
+      return
+    }
+    if (!hudVisible.value) {
+      ev.preventDefault()
+      revealHudWithFocus()
+      return
+    }
+    ev.preventDefault()
+    setHudVisible(false)
+    return
+  }
+
+  const target = ev.target as HTMLElement | null
+  const isTyping =
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement ||
+    Boolean(target?.isContentEditable)
+
+  if (!isTyping && !ev.metaKey && !ev.ctrlKey && !ev.altKey && (ev.key === 'h' || ev.key === 'H')) {
+    ev.preventDefault()
+    if (hudVisible.value) {
+      setHudVisible(false)
+    } else {
+      revealHudWithFocus()
+    }
+    return
+  }
+
   if (isVertical.value) {
     if (
       pendingRestore.value &&
@@ -1773,6 +1819,18 @@ watch(isVertical, (val) => {
   }
 })
 
+let hudResizeObserver: ResizeObserver | null = null
+
+function measureHudHeights() {
+  if (!import.meta.client) return
+  if (topHudRef.value) {
+    topHudHeight.value = Math.ceil(topHudRef.value.getBoundingClientRect().height)
+  }
+  if (bottomHudRef.value) {
+    bottomHudHeight.value = Math.ceil(bottomHudRef.value.getBoundingClientRect().height)
+  }
+}
+
 onBeforeRouteLeave(() => {
   flushScrollState()
 })
@@ -1783,6 +1841,14 @@ onMounted(() => {
     setHudVisible(false)
     pendingAutoHide.value = false
     suppressScrollUntil = Date.now() + 600
+  }
+  measureHudHeights()
+  if (typeof ResizeObserver !== 'undefined') {
+    hudResizeObserver = new ResizeObserver(() => {
+      measureHudHeights()
+    })
+    if (topHudRef.value) hudResizeObserver.observe(topHudRef.value)
+    if (bottomHudRef.value) hudResizeObserver.observe(bottomHudRef.value)
   }
   lastScrollY = Math.max(0, window.scrollY)
   window.addEventListener('keydown', handleKeydown)
@@ -1814,6 +1880,8 @@ onBeforeUnmount(() => {
   window.removeEventListener('touchmove', handleUserScrollIntent)
   window.removeEventListener('pagehide', handlePageHide)
   document.removeEventListener('visibilitychange', handleVisibilityChange)
+  hudResizeObserver?.disconnect()
+  hudResizeObserver = null
   resolveObserver?.disconnect()
   revokeBlobs()
 })

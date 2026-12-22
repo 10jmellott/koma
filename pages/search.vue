@@ -16,7 +16,7 @@
     </KomaTopBar>
 
     <main class="px-page-margin pt-gutter-md flex flex-col gap-gutter-lg">
-      <!-- Search Input, Collapsible Tag Matrix & Filter Options -->
+      <!-- Search Input & Collapsible Filter Options -->
       <section aria-label="Advanced filters" class="flex flex-col gap-gutter-md">
         <!-- Search Input -->
         <div class="relative flex items-center">
@@ -207,7 +207,7 @@
                         Tap once to include (+), twice to exclude (−), again to clear.
                       </span>
                       <button
-                        v-if="settings.preferredTagNames.length"
+                        v-if="settings.preferredTagNames.length && allTags.length"
                         type="button"
                         class="font-label text-label-sm text-primary shrink-0"
                         @click="applyPreferredTags"
@@ -233,7 +233,8 @@
                           v-for="tag in genreTags"
                           :key="tag.id"
                           type="button"
-                          class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change ease-spring active:scale-[0.94]"
+                          :aria-pressed="tagState(tag.id) !== 'default'"
+                          class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm select-none transition-all duration-state-change ease-spring active:scale-[0.94]"
                           :class="tagChipClass(tag.id)"
                           @click="cycleTag(tag.id)"
                         >
@@ -255,7 +256,8 @@
                           v-for="tag in formatTags"
                           :key="tag.id"
                           type="button"
-                          class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change ease-spring active:scale-[0.94]"
+                          :aria-pressed="tagState(tag.id) !== 'default'"
+                          class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm select-none transition-all duration-state-change ease-spring active:scale-[0.94]"
                           :class="tagChipClass(tag.id)"
                           @click="cycleTag(tag.id)"
                         >
@@ -264,39 +266,27 @@
                       </div>
                     </div>
 
-                    <!-- Themes & Content (Expandable) -->
-                    <div
-                      v-if="otherTags.length"
-                      class="flex flex-col gap-gutter-xs border-t border-outline-variant pt-gutter-sm"
-                    >
-                      <button
-                        type="button"
-                        class="flex items-center justify-between text-left"
-                        @click="showThemes = !showThemes"
-                      >
-                        <span class="font-label text-label-sm text-on-surface-variant">
-                          {{ showThemes ? 'Hide themes & content' : `Show themes & content (${otherTags.length})` }}
+                    <!-- Themes & Content -->
+                    <div class="flex flex-col gap-gutter-xs border-t border-outline-variant pt-gutter-sm">
+                      <div class="flex items-baseline justify-between">
+                        <span class="font-label text-label-sm text-on-surface">Themes &amp; content</span>
+                        <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                          {{ themeContentTags.length }}
                         </span>
-                        <KomaIcon
-                          name="expand_more"
-                          size-class="text-title-sm text-on-surface-variant transition-transform duration-surface-enter ease-spring"
-                          :class="showThemes ? 'rotate-180' : ''"
-                        />
-                      </button>
-                      <KomaCollapse :open="showThemes">
-                        <div class="pt-gutter-xs flex flex-wrap gap-1.5">
-                          <button
-                            v-for="tag in otherTags"
-                            :key="tag.id"
-                            type="button"
-                            class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm transition-all duration-state-change ease-spring active:scale-[0.94]"
-                            :class="tagChipClass(tag.id)"
-                            @click="cycleTag(tag.id)"
-                          >
-                            <span>{{ tagChipPrefix(tag.id) }}{{ tag.name }}</span>
-                          </button>
-                        </div>
-                      </KomaCollapse>
+                      </div>
+                      <div class="flex flex-wrap gap-1.5">
+                        <button
+                          v-for="tag in themeContentTags"
+                          :key="tag.id"
+                          type="button"
+                          :aria-pressed="tagState(tag.id) !== 'default'"
+                          class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm select-none transition-all duration-state-change ease-spring active:scale-[0.94]"
+                          :class="tagChipClass(tag.id)"
+                          @click="cycleTag(tag.id)"
+                        >
+                          <span>{{ tagChipPrefix(tag.id) }}{{ tag.name }}</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </KomaCollapse>
@@ -435,7 +425,6 @@ interface SearchPageState {
   query: string
   tagsExpanded: boolean
   optionsExpanded: boolean
-  showThemes: boolean
   sortBy: 'rating' | 'relevance' | 'latestUploadedChapter' | 'followedCount'
   selectedRatings: ContentRating[]
   selectedStatuses: PublicationStatus[]
@@ -449,13 +438,13 @@ interface SearchPageState {
   total: number
   page: number
   initialized: boolean
+  defaultsApplied: boolean
 }
 
 const searchState = useState<SearchPageState>('koma:searchPageState', () => ({
   query: '',
   tagsExpanded: false,
   optionsExpanded: false,
-  showThemes: false,
   sortBy: settings.value.defaultSort,
   selectedRatings: [...settings.value.contentRatings],
   selectedStatuses: [],
@@ -469,6 +458,7 @@ const searchState = useState<SearchPageState>('koma:searchPageState', () => ({
   total: 0,
   page: 1,
   initialized: false,
+  defaultsApplied: false,
 }))
 
 const query = computed({
@@ -503,6 +493,7 @@ const statusOptions: Array<{ value: PublicationStatus; label: string }> = [
   { value: 'ongoing', label: 'Ongoing' },
   { value: 'completed', label: 'Completed' },
   { value: 'hiatus', label: 'Hiatus' },
+  { value: 'cancelled', label: 'Cancelled' },
 ]
 
 const demographicOptions: Array<{ value: Demographic; label: string }> = [
@@ -550,10 +541,6 @@ const allTags = computed({
   set: (v: Array<{ id: string; name: string; group: string }>) => { searchState.value.allTags = v },
 })
 const loadingTags = ref(searchState.value.allTags.length === 0)
-const showThemes = computed({
-  get: () => searchState.value.showThemes,
-  set: (v: boolean) => { searchState.value.showThemes = v },
-})
 const results = computed({
   get: () => searchState.value.results,
   set: (v: NormalizedManga[]) => { searchState.value.results = v },
@@ -566,7 +553,7 @@ const page = computed({
   get: () => searchState.value.page,
   set: (v: number) => { searchState.value.page = v },
 })
-const pageSize = 10
+const pageSize = 25
 const loading = ref(!searchState.value.initialized)
 const errorMsg = ref('')
 
@@ -582,19 +569,22 @@ const formatTags = computed(() =>
     .sort((a, b) => a.name.localeCompare(b.name)),
 )
 
-const otherTags = computed(() =>
+const themeContentTags = computed(() =>
   allTags.value
     .filter((t) => t.group === 'theme' || t.group === 'content')
     .sort((a, b) => a.name.localeCompare(b.name)),
 )
 
 function applyPreferredTags() {
+  if (!allTags.value.length) return
+  searchState.value.defaultsApplied = true
   const prefSet = new Set(settings.value.preferredTagNames.map((n) => n.toLowerCase()))
   const matchedIds = allTags.value
     .filter((t) => prefSet.has(t.name.toLowerCase()))
     .map((t) => t.id)
+  const matchedSet = new Set(matchedIds)
   includedTagIds.value = Array.from(new Set([...includedTagIds.value, ...matchedIds]))
-  excludedTagIds.value = excludedTagIds.value.filter((id) => !matchedIds.includes(id))
+  excludedTagIds.value = excludedTagIds.value.filter((id) => !matchedSet.has(id))
   runSearch(1)
 }
 
@@ -625,30 +615,45 @@ function toggleMulti<T>(arr: T[], value: T) {
   }
 }
 
+type TagFilterState = 'default' | 'included' | 'excluded'
+
+function tagState(id: string): TagFilterState {
+  if (includedTagIds.value.includes(id)) return 'included'
+  if (excludedTagIds.value.includes(id)) return 'excluded'
+  return 'default'
+}
+
 function cycleTag(id: string) {
-  const inIdx = includedTagIds.value.indexOf(id)
-  const exIdx = excludedTagIds.value.indexOf(id)
-  if (inIdx === -1 && exIdx === -1) {
-    includedTagIds.value.push(id)
-  } else if (inIdx !== -1) {
-    includedTagIds.value.splice(inIdx, 1)
-    excludedTagIds.value.push(id)
+  searchState.value.defaultsApplied = true
+  const currentState = tagState(id)
+  const nextIncluded = includedTagIds.value.filter((tagId) => tagId !== id)
+  const nextExcluded = excludedTagIds.value.filter((tagId) => tagId !== id)
+
+  if (currentState === 'default') {
+    includedTagIds.value = [...nextIncluded, id]
+    excludedTagIds.value = nextExcluded
+  } else if (currentState === 'included') {
+    includedTagIds.value = nextIncluded
+    excludedTagIds.value = [...nextExcluded, id]
   } else {
-    excludedTagIds.value.splice(exIdx, 1)
+    includedTagIds.value = nextIncluded
+    excludedTagIds.value = nextExcluded
   }
 }
 
 function tagChipPrefix(id: string): string {
-  if (includedTagIds.value.includes(id)) return '+ '
-  if (excludedTagIds.value.includes(id)) return '− '
+  const state = tagState(id)
+  if (state === 'included') return '+ '
+  if (state === 'excluded') return '− '
   return ''
 }
 
 function tagChipClass(id: string): string {
-  if (includedTagIds.value.includes(id)) {
+  const state = tagState(id)
+  if (state === 'included') {
     return 'bg-primary border border-primary text-on-primary'
   }
-  if (excludedTagIds.value.includes(id)) {
+  if (state === 'excluded') {
     return 'bg-error-container border border-error-container text-on-error-container'
   }
   return 'bg-surface-container-lowest border border-outline-variant text-on-surface-variant'
@@ -697,7 +702,15 @@ async function runSearch(targetPage = 1) {
 }
 
 function resetAllFilters() {
-  query.value = ''
+  searchState.value.defaultsApplied = true
+  if (debounceTimer) {
+    clearTimeout(debounceTimer)
+    debounceTimer = null
+  }
+  if (query.value) {
+    skipNextQueryWatch = true
+    query.value = ''
+  }
   sortBy.value = settings.value.defaultSort
   selectedRatings.value = [...settings.value.contentRatings]
   selectedStatuses.value = []
@@ -765,7 +778,9 @@ onMounted(async () => {
 
   const queryParam = typeof route.query.q === 'string' ? route.query.q : ''
   const tagParam = typeof route.query.tag === 'string' ? route.query.tag : ''
+  const statusParam = typeof route.query.status === 'string' ? route.query.status.toLowerCase() : ''
   let needsFreshSearch = !searchState.value.initialized
+  let shouldStripQuery = false
 
   if (queryParam && queryParam !== query.value) {
     skipNextQueryWatch = true
@@ -782,15 +797,36 @@ onMounted(async () => {
       tagsExpanded.value = true
       needsFreshSearch = true
     }
-    // Strip one-shot query param so returning later preserves user edits
+    shouldStripQuery = true
+  }
+
+  if (statusParam) {
+    const validStatuses: PublicationStatus[] = ['ongoing', 'completed', 'hiatus', 'cancelled']
+    if (validStatuses.includes(statusParam as PublicationStatus)) {
+      selectedStatuses.value = [statusParam as PublicationStatus]
+      needsFreshSearch = true
+    }
+    shouldStripQuery = true
+  }
+
+  if (shouldStripQuery) {
+    // Strip one-shot query params so returning later preserves user edits
     router.replace({ path: '/search' })
   }
 
-  if (!searchState.value.initialized && settings.value.excludedTagNames.length) {
-    const excSet = new Set(settings.value.excludedTagNames.map((n) => n.toLowerCase()))
-    excludedTagIds.value = allTags.value
-      .filter((t) => excSet.has(t.name.toLowerCase()) && !includedTagIds.value.includes(t.id))
-      .map((t) => t.id)
+  if (!searchState.value.defaultsApplied && allTags.value.length) {
+    searchState.value.defaultsApplied = true
+    if (settings.value.excludedTagNames.length) {
+      const excSet = new Set(settings.value.excludedTagNames.map((n) => n.toLowerCase()))
+      const seededExcluded = allTags.value
+        .filter((t) => excSet.has(t.name.toLowerCase()) && !includedTagIds.value.includes(t.id))
+        .map((t) => t.id)
+      const nextExcluded = Array.from(new Set([...excludedTagIds.value, ...seededExcluded]))
+      if (nextExcluded.length !== excludedTagIds.value.length) {
+        excludedTagIds.value = nextExcluded
+        needsFreshSearch = true
+      }
+    }
   }
 
   if (needsFreshSearch) {

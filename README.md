@@ -6,9 +6,9 @@ An editorial, paper-and-ink manga discovery and reading web application powered 
 
 - **Reading Desk (Home)**: Continue-reading progress rail paired with time-windowed discovery feeds (`Trending 7d`, `Rising 60d`, `Completed Gems`).
 - **Advanced Search**: Live title search, tri-state (`+ include` / `− exclude` / `AND|OR`) tag matrix, sort/rating/status/demographic filters, and `Surprise Me` random discovery.
-- **Library & Updates**: Custom reading shelves, bookmark status tracking, and a date-grouped Updates feed.
+- **Library & Updates**: A single shelf for the series you follow, plus a date-grouped Updates feed for what's on it.
 - **Series Details**: Hero metadata, clickable tags, scanlation group deduplication & preference, inline chapter gap detection, offline chapter caching, and similar series.
-- **Distraction-Free Reader**: Paged (`RTL` / `LTR` + tablet double-page spread) and Continuous Vertical Scroll modes, ergonomics sheet (dark/gray/sepia backdrop, auto-crop margins, night brightness tint, data saver), keyboard & swipe navigation, and offline playback.
+- **Distraction-Free Reader**: Paged (`RTL` / `LTR` + tablet double-page spread) and Continuous Vertical Scroll modes, reader settings sheet (dark/gray/sepia backdrop, data saver), keyboard & swipe navigation, and offline playback.
 - **Offline Downloads & Private Insights**: Browser Cache API offline chapter storage and 100% local on-device reading streak, monthly volume, and genre insights.
 - **Light & Dark Theme + Installable PWA**: Semantic paper-and-ink light & deep charcoal dark palettes with Web App Manifest and Workbox Service Worker.
 
