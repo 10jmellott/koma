@@ -419,7 +419,7 @@
             ref="undoButtonRef"
             type="button"
             class="shrink-0 rounded-full px-gutter-md py-gutter-sm font-label text-label-lg text-inverse-primary active:scale-95 transition-transform duration-state-change"
-            @focus="clearTimeout(undoTimer)"
+            @focus="stopUndoTimer"
             @blur="startUndoTimer"
             @click="undoRemoveRecent"
           >
@@ -680,8 +680,12 @@ function setRecentOpen(mangaId: string, open: boolean) {
   else if (swipedMangaId.value === mangaId) swipedMangaId.value = null
 }
 
-function startUndoTimer() {
+function stopUndoTimer() {
   clearTimeout(undoTimer)
+}
+
+function startUndoTimer() {
+  stopUndoTimer()
   undoTimer = setTimeout(() => {
     removedRecent.value = null
   }, 5000)
@@ -722,7 +726,7 @@ watch(
   },
 )
 
-onBeforeUnmount(() => clearTimeout(undoTimer))
+onBeforeUnmount(stopUndoTimer)
 
 const shelfEntries = computed(() => getEntriesForShelf(selectedShelfId.value))
 
