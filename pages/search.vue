@@ -572,7 +572,7 @@ const page = computed({
   get: () => searchState.value.page,
   set: (v: number) => { searchState.value.page = v },
 })
-const pageSize = 10
+const pageSize = 25
 const loading = ref(!searchState.value.initialized)
 const errorMsg = ref('')
 
