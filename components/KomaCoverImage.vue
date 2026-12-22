@@ -51,7 +51,7 @@ const props = withDefaults(
   },
 )
 
-const { fetchCachedImageUrl } = useDeviceCache()
+const { fetchCachedThumbnailUrl } = useDeviceCache()
 
 const resolvedSrc = ref<string | null>(null)
 const loaded = ref(false)
@@ -83,7 +83,7 @@ async function resolveCover(src: string | null | undefined) {
   }
 
   try {
-    const result = await fetchCachedImageUrl('thumbnails', src)
+    const result = await fetchCachedThumbnailUrl(src)
     if (isUnmounted || seq !== loadSeq) {
       if (result.isBlob && result.url) {
         URL.revokeObjectURL(result.url)
