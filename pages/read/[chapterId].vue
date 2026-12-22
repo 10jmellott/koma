@@ -1424,7 +1424,11 @@ async function ensurePageResolved(idx: number): Promise<string | null> {
   const session = loadSessionId
   resolvingIndices.add(idx)
   try {
-    const blobUrl = await fetchPageBlobUrl(rawUrl)
+    // One automatic retry covers transient failures before showing the retry UI
+    const blobUrl = await fetchPageBlobUrl(rawUrl).catch(() => {
+      if (session !== loadSessionId) throw new Error('Chapter changed')
+      return fetchPageBlobUrl(rawUrl)
+    })
     if (session !== loadSessionId) {
       URL.revokeObjectURL(blobUrl)
       return null
@@ -1433,13 +1437,16 @@ async function ensurePageResolved(idx: number): Promise<string | null> {
     const next = resolvedPageUrls.value.slice()
     next[idx] = blobUrl
     resolvedPageUrls.value = next
+    if (failedPages.value.has(idx)) {
+      const nextFailed = new Set(failedPages.value)
+      nextFailed.delete(idx)
+      failedPages.value = nextFailed
+    }
     return blobUrl
   } catch {
-    if (session !== loadSessionId) return null
-    const next = resolvedPageUrls.value.slice()
-    next[idx] = rawUrl
-    resolvedPageUrls.value = next
-    return rawUrl
+    // Don't fall back to the raw URL: an <img> request would go through the HTTP cache
+    if (session === loadSessionId) onPageError(idx)
+    return null
   } finally {
     if (session === loadSessionId) {
       resolvingIndices.delete(idx)
