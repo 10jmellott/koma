@@ -1,9 +1,10 @@
 import type {
   AtHomeResponse,
+  ChapterGapItem,
   ChapterListResponse,
   ChapterResponse,
+  ChapterRowItem,
   ChapterTimelineItem,
-  ChapterVolumeGroup,
   ContentRating,
   Demographic,
   MangaDexChapter,
@@ -281,25 +282,19 @@ function formatVolumeChapterRange(items: ChapterTimelineItem[]): string {
     .filter((item): item is Extract<ChapterTimelineItem, { kind: 'chapter' }> => item.kind === 'chapter')
     .map((item) => item.primary)
     .filter((ch) => Boolean(ch.chapter && ch.chapter.trim()))
+  // Labels like "Extra" have no position, so they only name the range when nothing else can
+  const ranked = numbered.filter((ch) => ch.chapterNumeric !== null)
 
   if (!numbered.length) {
     const chapterCount = items.filter((item) => item.kind === 'chapter').length
     return chapterCount === 1 ? 'Oneshot' : ''
   }
 
-  let minCh = numbered[0]
-  let maxCh = numbered[0]
-
-  for (const ch of numbered) {
-    const curNum = ch.chapterNumeric
-    const minNum = minCh.chapterNumeric
-    const maxNum = maxCh.chapterNumeric
-    if (curNum !== null && minNum !== null) {
-      if (curNum < minNum) minCh = ch
-    }
-    if (curNum !== null && maxNum !== null) {
-      if (curNum > maxNum) maxCh = ch
-    }
+  let minCh = ranked[0] ?? numbered[0]
+  let maxCh = minCh
+  for (const ch of ranked) {
+    if (ch.chapterNumeric! < minCh.chapterNumeric!) minCh = ch
+    if (ch.chapterNumeric! > maxCh.chapterNumeric!) maxCh = ch
   }
 
   const minLabel = minCh.chapter!.trim()
@@ -333,97 +328,13 @@ function getMaxPublishTs(rows: Extract<ChapterTimelineItem, { kind: 'chapter' }>
   return max
 }
 
-function buildMissingGapItems(
-  aWhole: number,
-  bWhole: number,
-  presentWholeChapters: Set<number>,
-  reportedMissingChapters: Set<number>,
-  reverse: boolean,
-  languageLabel: string,
-): ChapterTimelineItem[] {
-  const delta = reverse ? bWhole - aWhole : aWhole - bWhole
-  if (delta <= 1 || delta > 500) return []
-
-  const rangeStart = Math.min(aWhole, bWhole) + 1
-  const rangeEnd = Math.max(aWhole, bWhole) - 1
-  const ranges: Array<{ from: number; to: number }> = []
-  let currentStart: number | null = null
-  let currentEnd: number | null = null
-
-  for (let ch = rangeStart; ch <= rangeEnd; ch++) {
-    if (!presentWholeChapters.has(ch) && !reportedMissingChapters.has(ch)) {
-      reportedMissingChapters.add(ch)
-      if (currentStart === null) {
-        currentStart = ch
-        currentEnd = ch
-      } else {
-        currentEnd = ch
-      }
-    } else if (currentStart !== null && currentEnd !== null) {
-      ranges.push({ from: currentStart, to: currentEnd })
-      currentStart = null
-      currentEnd = null
-    }
-  }
-
-  if (currentStart !== null && currentEnd !== null) {
-    ranges.push({ from: currentStart, to: currentEnd })
-  }
-
-  if (!reverse) {
-    ranges.reverse()
-  }
-
-  return ranges.map(({ from, to }) => ({
-    kind: 'gap' as const,
-    from,
-    to,
-    language: languageLabel,
-  }))
-}
-
-function insertIntraVolumeGaps(
-  rows: Extract<ChapterTimelineItem, { kind: 'chapter' }>[],
-  presentWholeChapters: Set<number>,
-  reportedMissingChapters: Set<number>,
-  reverse: boolean,
-  languageLabel: string,
-): ChapterTimelineItem[] {
-  const items: ChapterTimelineItem[] = []
-  let prevWhole: number | null = null
-
-  for (const row of rows) {
-    const currentWhole =
-      row.primary.chapterNumeric !== null && row.primary.chapterNumeric >= 1
-        ? Math.floor(row.primary.chapterNumeric)
-        : null
-
-    if (prevWhole !== null && currentWhole !== null) {
-      items.push(
-        ...buildMissingGapItems(
-          prevWhole,
-          currentWhole,
-          presentWholeChapters,
-          reportedMissingChapters,
-          reverse,
-          languageLabel,
-        ),
-      )
-    }
-
-    items.push(row)
-    if (currentWhole !== null) {
-      prevWhole = currentWhole
-    }
-  }
-
-  return items
+function isWholeNumbered(row: ChapterRowItem): boolean {
+  return row.primary.chapterNumeric !== null && row.primary.chapterNumeric >= 1
 }
 
 export function groupTimelineByVolume(
   timeline: ChapterTimelineItem[],
   reverse = false,
-  languageLabel = 'English',
 ): {
   entries: VolumeTimelineEntry[]
   hasNamedVolumes: boolean
@@ -456,13 +367,17 @@ export function groupTimelineByVolume(
     }
   }
 
-  const presentWholeChapters = new Set<number>()
-  for (const row of chapterRows) {
-    if (row.primary.chapterNumeric !== null && row.primary.chapterNumeric >= 1) {
-      presentWholeChapters.add(Math.floor(row.primary.chapterNumeric))
+  // Gaps come from the full chapter order, keyed by the chapter just above each one.
+  // Regrouping only decides where they show, so none are lost or invented.
+  const gapsByUpperKey = new Map<string, { gap: ChapterGapItem; lowerKey: string }>()
+  timeline.forEach((item, idx) => {
+    if (item.kind !== 'gap') return
+    const upper = timeline[idx - 1]
+    const lower = timeline[idx + 1]
+    if (upper?.kind === 'chapter' && lower?.kind === 'chapter') {
+      gapsByUpperKey.set(upper.chapterKey, { gap: item, lowerKey: lower.chapterKey })
     }
-  }
-  const reportedMissingChapters = new Set<number>()
+  })
 
   // Smooth isolated null-volume chapters strictly sandwiched between chapters of the same volume
   const rawVolumes = chapterRows.map((row) => row.primary.volume?.trim() || null)
@@ -529,66 +444,54 @@ export function groupTimelineByVolume(
     orderedBuckets.reverse()
   }
 
-  const volumeGroups: ChapterVolumeGroup[] = orderedBuckets.map(([key, bucket]) => {
-    const sortedRows = [...bucket.rows].sort((a, b) => {
+  const sortedBuckets = orderedBuckets.map(([key, bucket]) => ({
+    key,
+    volume: bucket.volume,
+    rows: [...bucket.rows].sort((a, b) => {
       const numA = a.primary.chapterNumeric ?? -1
       const numB = b.primary.chapterNumeric ?? -1
       if (numA !== numB) return reverse ? numA - numB : numB - numA
       const tsA = new Date(a.primary.publishAt).getTime()
       const tsB = new Date(b.primary.publishAt).getTime()
       return reverse ? tsA - tsB : tsB - tsA
-    })
+    }),
+  }))
 
-    const items = insertIntraVolumeGaps(
-      sortedRows,
-      presentWholeChapters,
-      reportedMissingChapters,
-      reverse,
-      languageLabel,
-    )
-    return {
+  // A gap whose two chapters face each other across neighboring volumes shows between the cards
+  const gapBeforeVolume = new Map<string, ChapterGapItem>()
+  for (let i = 1; i < sortedBuckets.length; i++) {
+    // Unnumbered extras carry no position, so volume edges come from numbered chapters only
+    const prevKey = sortedBuckets[i - 1].rows.filter(isWholeNumbered).at(-1)?.chapterKey
+    const nextKey = sortedBuckets[i].rows.find(isWholeNumbered)?.chapterKey
+    if (!prevKey || !nextKey) continue
+    for (const [upperKey, lowerKey] of [[prevKey, nextKey], [nextKey, prevKey]]) {
+      const match = gapsByUpperKey.get(upperKey)
+      if (match?.lowerKey !== lowerKey) continue
+      gapBeforeVolume.set(sortedBuckets[i].key, match.gap)
+      gapsByUpperKey.delete(upperKey)
+    }
+  }
+
+  const entries: VolumeTimelineEntry[] = []
+  for (const { key, volume, rows } of sortedBuckets) {
+    const leadingGap = gapBeforeVolume.get(key)
+    if (leadingGap) entries.push(leadingGap)
+
+    // Every other gap shows inside the volume, on the lower side of the chapter above it
+    const items = rows.flatMap((row): ChapterTimelineItem[] => {
+      const gap = gapsByUpperKey.get(row.chapterKey)?.gap
+      if (!gap) return [row]
+      return reverse ? [gap, row] : [row, gap]
+    })
+    entries.push({
       kind: 'volume',
       key,
-      volume: bucket.volume,
-      label: bucket.volume ? `Vol. ${bucket.volume}` : 'No Volume',
+      volume,
+      label: volume ? `Vol. ${volume}` : 'No Volume',
       chapterRangeLabel: formatVolumeChapterRange(items),
-      chapterCount: sortedRows.length,
+      chapterCount: rows.length,
       items,
-    }
-  })
-
-  // Insert cross-volume missing chapter banners validated against the complete timeline
-  const entries: VolumeTimelineEntry[] = []
-  let prevEdgeWhole: number | null = null
-
-  for (const group of volumeGroups) {
-    // Unnumbered extras carry no position, so volume edges come from numbered chapters only
-    const wholeNumbers = group.items.flatMap((item) =>
-      item.kind === 'chapter' && item.primary.chapterNumeric !== null && item.primary.chapterNumeric >= 1
-        ? [Math.floor(item.primary.chapterNumeric)]
-        : [],
-    )
-    const firstWhole = wholeNumbers[0] ?? null
-    const lastWhole = wholeNumbers[wholeNumbers.length - 1] ?? null
-
-    if (prevEdgeWhole !== null && firstWhole !== null) {
-      const crossGaps = buildMissingGapItems(
-        prevEdgeWhole,
-        firstWhole,
-        presentWholeChapters,
-        reportedMissingChapters,
-        reverse,
-        languageLabel,
-      )
-      for (const gap of crossGaps) {
-        if (gap.kind === 'gap') entries.push(gap)
-      }
-    }
-
-    entries.push(group)
-    if (lastWhole !== null) {
-      prevEdgeWhole = lastWhole
-    }
+    })
   }
 
   return { entries, hasNamedVolumes: true }

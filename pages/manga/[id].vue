@@ -384,7 +384,7 @@ const timeline = computed(() =>
 )
 
 const groupedVolumes = computed(() =>
-  groupTimelineByVolume(timeline.value, reverseChapters.value, chapterLanguageName.value),
+  groupTimelineByVolume(timeline.value, reverseChapters.value),
 )
 
 const chapterCount = computed(() => timeline.value.filter((i) => i.kind === 'chapter').length)

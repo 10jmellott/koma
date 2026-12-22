@@ -710,8 +710,20 @@ function positionPopoverFallback() {
   }
 }
 
+// The fixed fallback position goes stale when the trigger moves, so track it while open
+function attachPositionListeners() {
+  window.addEventListener('scroll', positionPopoverFallback, { capture: true, passive: true })
+  window.addEventListener('resize', positionPopoverFallback)
+}
+
+function detachPositionListeners() {
+  window.removeEventListener('scroll', positionPopoverFallback, { capture: true })
+  window.removeEventListener('resize', positionPopoverFallback)
+}
+
 function detachFallbackListeners() {
   if (!import.meta.client) return
+  detachPositionListeners()
   document.removeEventListener('pointerdown', handleFallbackOutsidePointer, true)
   document.removeEventListener('keydown', handleFallbackEscape)
 }
@@ -754,6 +766,7 @@ function handleFilterTriggerClick() {
   if (nextOpen) {
     nextTick(() => {
       positionPopoverFallback()
+      attachPositionListeners()
       document.addEventListener('pointerdown', handleFallbackOutsidePointer, true)
       document.addEventListener('keydown', handleFallbackEscape)
     })
@@ -768,6 +781,9 @@ function handlePopoverToggle(event: Event) {
   filterOpen.value = isOpen
   if (isOpen) {
     nextTick(() => positionPopoverFallback())
+    attachPositionListeners()
+  } else {
+    detachPositionListeners()
   }
 }
 
