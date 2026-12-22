@@ -681,11 +681,11 @@ function supportsImplicitAnchor(): boolean {
   return typeof ToggleEvent !== 'undefined' && 'source' in ToggleEvent.prototype
 }
 
+function usesNativeAnchor(): boolean {
+  return Boolean(hasPopoverApi.value) && supportsAnchorPositioning() && supportsImplicitAnchor()
+}
+
 function positionPopoverFallback() {
-  if (hasPopoverApi.value && supportsAnchorPositioning() && supportsImplicitAnchor()) {
-    fallbackPopoverStyle.value = {}
-    return
-  }
   const trigger = filterTriggerRef.value
   const popover = filterPopoverRef.value
   if (!trigger || !popover) return
@@ -780,6 +780,7 @@ function handlePopoverToggle(event: Event) {
   const isOpen = toggleEvent.newState === 'open'
   filterOpen.value = isOpen
   if (isOpen) {
+    if (usesNativeAnchor()) return
     nextTick(() => positionPopoverFallback())
     attachPositionListeners()
   } else {
