@@ -22,7 +22,6 @@ export interface KomaSettings {
   darkReaderCanvas: boolean
   readerBackground: ReaderBgMode
   doublePageSpread: DoubleSpreadMode
-  nightBrightness: number
   verticalPageGap: VerticalGapMode
   dataSaver: boolean
   autoDeleteReadCache: boolean
@@ -46,7 +45,6 @@ export const DEFAULT_SETTINGS: KomaSettings = {
   darkReaderCanvas: false,
   readerBackground: 'dark',
   doublePageSpread: 'auto',
-  nightBrightness: 90,
   verticalPageGap: 'tight',
   dataSaver: false,
   autoDeleteReadCache: true,

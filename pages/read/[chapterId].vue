@@ -46,12 +46,12 @@
         <button
           ref="settingsBtnRef"
           type="button"
-          :aria-expanded="ergonomicsOpen"
-          aria-controls="ergonomics-sheet"
-          aria-label="Reader ergonomics settings"
+          :aria-expanded="readerSettingsOpen"
+          aria-controls="reader-settings-sheet"
+          aria-label="Reader settings"
           class="inline-flex items-center justify-center w-9 h-9 rounded-full active:scale-95 transition-all duration-state-change shrink-0"
-          :class="ergonomicsOpen ? hudActiveBtnClass : hudBtnClass"
-          @click="ergonomicsOpen = !ergonomicsOpen"
+          :class="readerSettingsOpen ? hudActiveBtnClass : hudBtnClass"
+          @click="readerSettingsOpen = !readerSettingsOpen"
         >
           <KomaIcon name="tune" size-class="text-title-sm" />
         </button>
@@ -59,17 +59,6 @@
 
       <!-- Main Reading Canvas -->
       <main class="flex-1 flex flex-col justify-center relative">
-        <!-- Night Tint / Dimming Overlay -->
-        <div
-          v-if="dimOverlayOpacity > 0"
-          aria-hidden="true"
-          class="fixed inset-0 pointer-events-none z-20 transition-opacity duration-state-change"
-          :style="{
-            backgroundColor: '#1a1208',
-            opacity: dimOverlayOpacity,
-          }"
-        />
-
         <!-- Loading Chapter State -->
         <div v-if="loading" class="px-page-margin py-section flex flex-col items-center justify-center gap-gutter-md">
           <div
@@ -283,28 +272,25 @@
           </div>
         </div>
 
-        <!-- Ergonomics Controls Sheet -->
+        <!-- Reader Settings Sheet -->
         <Transition name="sheet">
           <div
-            v-if="ergonomicsOpen"
+            v-if="readerSettingsOpen"
             class="fixed inset-x-0 mx-auto px-gutter-sm z-40 pointer-events-none"
             :class="readerWidthClass"
             :style="{ top: `${topHudHeight + 8}px` }"
           >
             <section
-              id="ergonomics-sheet"
-              aria-labelledby="ergonomics-heading"
+              id="reader-settings-sheet"
+              aria-labelledby="reader-settings-heading"
               class="pointer-events-auto rounded-lg border p-gutter-md flex flex-col gap-gutter-md shadow-lg max-h-[calc(100dvh-160px)] overflow-y-auto"
               :class="hudSurfaceClass"
               @click.stop
             >
-            <div class="flex items-center justify-between border-b pb-gutter-sm" :class="hudBorderClass">
-              <h2 id="ergonomics-heading" class="font-title text-title-sm" :class="hudTextClass">
-                {{ isVertical ? 'Vertical Ergonomics' : 'Reader Ergonomics' }}
+            <div class="border-b pb-gutter-sm" :class="hudBorderClass">
+              <h2 id="reader-settings-heading" class="font-title text-title-sm" :class="hudTextClass">
+                Reader settings
               </h2>
-              <span class="font-mono text-mono-sm" :class="hudAccentClass">
-                {{ isOfflineMode ? 'Offline mode' : isVertical ? 'Continuous' : isRtl ? 'Right to Left' : 'Left to Right' }}
-              </span>
             </div>
 
             <!-- Reading Mode -->
@@ -395,26 +381,6 @@
                   {{ settings.dataSaver ? 'ON' : 'OFF' }}
                 </button>
               </div>
-            </div>
-
-            <!-- Night Brightness Tint Slider -->
-            <div class="flex flex-col gap-gutter-xs">
-              <div class="flex items-center justify-between">
-                <span class="font-label text-label-sm" :class="hudMutedClass">Night tint &amp; brightness</span>
-                <span class="font-mono text-mono-sm tabular-nums" :class="hudTextClass">
-                  {{ settings.nightBrightness }}%
-                </span>
-              </div>
-              <input
-                type="range"
-                min="40"
-                max="100"
-                step="5"
-                :value="settings.nightBrightness"
-                aria-label="Night tint and brightness"
-                class="w-full accent-[#F5BC72] cursor-pointer"
-                @input="updateSetting('nightBrightness', Number(($event.target as HTMLInputElement).value))"
-              >
             </div>
 
             <!-- Offline Cache Action -->
@@ -618,7 +584,7 @@ const loading = ref(true)
 const errorMsg = ref('')
 const currentPage = ref(1)
 const hudVisible = ref(true)
-const ergonomicsOpen = ref(false)
+const readerSettingsOpen = ref(false)
 const topHudRef = ref<HTMLElement | null>(null)
 const bottomHudRef = ref<HTMLElement | null>(null)
 const backBtnRef = ref<HTMLButtonElement | null>(null)
@@ -691,12 +657,6 @@ const progressPercent = computed(() => {
   if (!pageUrls.value.length) return 0
   if (isVertical.value) return verticalScrollPercent.value
   return Math.min(100, Math.round((currentPage.value / pageUrls.value.length) * 100))
-})
-
-const dimOverlayOpacity = computed(() => {
-  const b = settings.value.nightBrightness
-  if (b >= 100) return 0
-  return Number(((100 - b) / 140).toFixed(2))
 })
 
 const currentDownloadJob = computed(() => getJobForChapter(chapterId.value))
@@ -1125,7 +1085,7 @@ function setHudVisible(visible: boolean) {
   }
   hudVisible.value = visible
   if (!visible) {
-    ergonomicsOpen.value = false
+    readerSettingsOpen.value = false
   }
 }
 
@@ -1174,8 +1134,8 @@ function handleScroll() {
   // Record exact scroll depth continuously in vertical mode
   scheduleScrollPersist()
 
-  // Keep HUD visible while user is adjusting the ergonomics sheet
-  if (ergonomicsOpen.value) {
+  // Keep HUD visible while user is adjusting the reader settings sheet
+  if (readerSettingsOpen.value) {
     lastScrollY = y
     return
   }
@@ -1747,9 +1707,9 @@ function revealHudWithFocus() {
 
 function handleKeydown(ev: KeyboardEvent) {
   if (ev.key === 'Escape') {
-    if (ergonomicsOpen.value) {
+    if (readerSettingsOpen.value) {
       ev.preventDefault()
-      ergonomicsOpen.value = false
+      readerSettingsOpen.value = false
       nextTick(() => {
         settingsBtnRef.value?.focus()
       })
