@@ -9,7 +9,7 @@
       :class="offset < 0 ? '' : 'opacity-0'"
       @focus="emit('update:open', true)"
       @blur="emit('update:open', false)"
-      @click="emit('action')"
+      @click="emit('action', $event)"
     >
       <KomaIcon :name="actionIcon" size-class="text-title-md" />
       <span>{{ actionText }}</span>
@@ -40,7 +40,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:open': [open: boolean]
-  action: []
+  action: [ev: MouseEvent]
 }>()
 
 const ACTION_WIDTH = 80 // matches w-20

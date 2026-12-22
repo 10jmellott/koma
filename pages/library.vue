@@ -61,8 +61,9 @@
               action-icon="delete"
               :style="{ '--stagger-index': idx }"
               class="stagger-item"
+              :data-recent-id="item.mangaId"
               @update:open="setRecentOpen(item.mangaId, $event)"
-              @action="removeRecent(item)"
+              @action="removeRecent(item, $event)"
             >
               <div class="group koma-card-hover rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex items-stretch justify-between gap-gutter-sm pr-gutter-md">
                 <NuxtLink
@@ -114,7 +115,7 @@
                   type="button"
                   :aria-label="`Remove ${item.mangaTitle} from Recently Read`"
                   class="hidden md:inline-flex self-center shrink-0 items-center justify-center w-9 h-9 rounded-full text-on-surface-variant active:scale-95 transition-all duration-state-change ease-state-change"
-                  @click="removeRecent(item)"
+                  @click="removeRecent(item, $event)"
                 >
                   <KomaIcon name="delete" size-class="text-title-md" />
                 </button>
@@ -415,8 +416,11 @@
         >
           <span class="font-body text-body-sm truncate">Removed {{ removedRecent.mangaTitle }}</span>
           <button
+            ref="undoButtonRef"
             type="button"
             class="shrink-0 rounded-full px-gutter-md py-gutter-sm font-label text-label-lg text-inverse-primary active:scale-95 transition-transform duration-state-change"
+            @focus="clearTimeout(undoTimer)"
+            @blur="startUndoTimer"
             @click="undoRemoveRecent"
           >
             Undo
@@ -668,6 +672,7 @@ const paginatedRecentList = computed(() => {
 
 const swipedMangaId = ref<string | null>(null)
 const removedRecent = ref<ReadingProgress | null>(null)
+const undoButtonRef = ref<HTMLButtonElement | null>(null)
 let undoTimer: ReturnType<typeof setTimeout> | undefined
 
 function setRecentOpen(mangaId: string, open: boolean) {
@@ -675,20 +680,34 @@ function setRecentOpen(mangaId: string, open: boolean) {
   else if (swipedMangaId.value === mangaId) swipedMangaId.value = null
 }
 
-function removeRecent(item: ReadingProgress) {
-  swipedMangaId.value = null
-  removeProgress(item.mangaId)
-  removedRecent.value = item
+function startUndoTimer() {
   clearTimeout(undoTimer)
   undoTimer = setTimeout(() => {
     removedRecent.value = null
   }, 5000)
 }
 
-function undoRemoveRecent() {
-  if (removedRecent.value) restoreProgress(removedRecent.value)
-  clearTimeout(undoTimer)
+// Keyboard clicks report detail 0. Their focused button goes away with the row, so move focus on.
+async function removeRecent(item: ReadingProgress, ev: MouseEvent) {
+  swipedMangaId.value = null
+  removeProgress(item.mangaId)
+  removedRecent.value = item
+  startUndoTimer()
+  if (ev.detail === 0) {
+    await nextTick()
+    undoButtonRef.value?.focus()
+  }
+}
+
+async function undoRemoveRecent(ev: MouseEvent) {
+  const item = removedRecent.value
+  if (!item) return
+  restoreProgress(item)
   removedRecent.value = null
+  if (ev.detail === 0) {
+    await nextTick()
+    document.querySelector<HTMLElement>(`[data-recent-id="${item.mangaId}"] a`)?.focus()
+  }
 }
 
 watch([activeTab, recentPage], () => {
