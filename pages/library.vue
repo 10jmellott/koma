@@ -708,6 +708,8 @@ async function undoRemoveRecent(ev: MouseEvent) {
   if (!item) return
   restoreProgress(item)
   removedRecent.value = null
+  const index = recentlyReadList.value.findIndex((p) => p.mangaId === item.mangaId)
+  recentPage.value = Math.floor(index / recentPageSize) + 1
   if (ev.detail === 0) {
     await nextTick()
     document.querySelector<HTMLElement>(`[data-recent-id="${item.mangaId}"] a`)?.focus()
