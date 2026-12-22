@@ -565,8 +565,10 @@ export function useMangaDex() {
     offset: number
   }> {
     const params = new URLSearchParams()
-    params.set('limit', String(opts.limit ?? 12))
-    params.set('offset', String(opts.offset ?? 0))
+    // MangaDex rejects requests where offset + limit goes past 10,000
+    const offset = opts.offset ?? 0
+    params.set('limit', String(Math.min(opts.limit ?? 12, Math.max(1, 10000 - offset))))
+    params.set('offset', String(offset))
     params.append('includes[]', 'cover_art')
     params.append('includes[]', 'author')
     params.append('includes[]', 'artist')
