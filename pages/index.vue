@@ -272,7 +272,6 @@ const homeContinueReading = computed(() =>
 const discoveryTabs = [
   { id: 'recent', label: 'Recently Updated' },
   { id: 'completed', label: 'Recently Completed' },
-  { id: 'trending', label: 'Trending' },
   { id: 'rising', label: 'Rising' },
 ]
 
@@ -306,7 +305,7 @@ const page = computed({
     homeState.value.page = val
   },
 })
-const pageSize = 8
+const pageSize = 15
 const items = computed({
   get: () => homeState.value.items,
   set: (val: NormalizedManga[]) => {

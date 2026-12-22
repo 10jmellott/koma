@@ -517,7 +517,7 @@ export interface SearchMangaParams {
   ids?: string[]
 }
 
-export type DiscoveryFeedTab = 'recent' | 'completed' | 'trending' | 'rising'
+export type DiscoveryFeedTab = 'recent' | 'completed' | 'rising'
 
 export function useMangaDex() {
   const { getCachedJson, setCachedJson } = useDeviceCache()
@@ -565,8 +565,10 @@ export function useMangaDex() {
     offset: number
   }> {
     const params = new URLSearchParams()
-    params.set('limit', String(opts.limit ?? 12))
-    params.set('offset', String(opts.offset ?? 0))
+    // MangaDex rejects requests where offset + limit goes past 10,000
+    const offset = opts.offset ?? 0
+    params.set('limit', String(Math.min(opts.limit ?? 12, Math.max(1, 10000 - offset))))
+    params.set('offset', String(offset))
     params.append('includes[]', 'cover_art')
     params.append('includes[]', 'author')
     params.append('includes[]', 'artist')
@@ -785,19 +787,6 @@ export function useMangaDex() {
       return fetchRecentlyUpdatedFeed(page, pageSize, {
         ...options,
         statuses: ['completed'],
-      })
-    }
-    if (tab === 'trending') {
-      return searchManga({
-        limit: pageSize,
-        offset,
-        contentRatings: options.contentRatings,
-        excludedTagIds: options.excludedTagIds,
-        translatedLanguage: options.translatedLanguage,
-        hasAvailableChapters: options.hideUntranslated,
-        updatedAtSince: formatUtcDateParam(7),
-        orderBy: 'followedCount',
-        orderDir: 'desc',
       })
     }
     return searchManga({
