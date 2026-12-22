@@ -131,7 +131,8 @@ export function useOfflineDownloads() {
             }
             const pageUrl = urls[i]
             const cacheKey = `${window.location.origin}/__koma_offline__/${job.chapterId}/${i}`
-            const resp = await fetch(pageUrl)
+            // Saved to the offline cache below, so skip a second copy in the HTTP cache
+            const resp = await fetch(pageUrl, { cache: 'no-store' })
             if (!resp.ok) throw new Error(`Failed to fetch page ${i + 1}`)
             const blob = await resp.blob()
             totalBytes += blob.size

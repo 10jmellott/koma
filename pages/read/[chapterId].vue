@@ -568,7 +568,6 @@ const {
   getOfflineChapterPages,
   enqueueChapterDownload,
 } = useOfflineDownloads()
-const { fetchCachedImageUrl } = useDeviceCache()
 const { fetchChapterById, fetchMangaById, fetchMangaFeed, fetchAtHomeServer } = useMangaDex()
 
 const chapter = ref<NormalizedChapter | null>(null)
@@ -1342,9 +1341,18 @@ async function downloadCurrentChapter() {
   })
 }
 
-// Progressive 7-day device page caching via Cache API
+// Progressive page loading. Pages are held in memory for the open chapter only:
+// 'no-store' keeps these large images out of the browser's HTTP cache too.
 let loadSessionId = 0
 const resolvingIndices = new Set<number>()
+
+async function fetchPageBlobUrl(url: string): Promise<string> {
+  const resp = await fetch(url, { cache: 'no-store', referrerPolicy: 'no-referrer' })
+  if (!resp.ok) throw new Error(`Failed to fetch page (${resp.status})`)
+  const blob = await resp.blob()
+  if (blob.size === 0) throw new Error('Empty page image')
+  return URL.createObjectURL(blob)
+}
 
 async function ensurePageResolved(idx: number): Promise<string | null> {
   if (!import.meta.client) return null
@@ -1359,24 +1367,29 @@ async function ensurePageResolved(idx: number): Promise<string | null> {
   const session = loadSessionId
   resolvingIndices.add(idx)
   try {
-    const res = await fetchCachedImageUrl('pages', rawUrl)
+    // One automatic retry covers transient failures before showing the retry UI
+    const blobUrl = await fetchPageBlobUrl(rawUrl).catch(() => {
+      if (session !== loadSessionId) throw new Error('Chapter changed')
+      return fetchPageBlobUrl(rawUrl)
+    })
     if (session !== loadSessionId) {
-      if (res.isBlob) URL.revokeObjectURL(res.url)
+      URL.revokeObjectURL(blobUrl)
       return null
     }
-    if (res.isBlob) {
-      blobUrlsToRevoke.value.push(res.url)
+    blobUrlsToRevoke.value.push(blobUrl)
+    const next = resolvedPageUrls.value.slice()
+    next[idx] = blobUrl
+    resolvedPageUrls.value = next
+    if (failedPages.value.has(idx)) {
+      const nextFailed = new Set(failedPages.value)
+      nextFailed.delete(idx)
+      failedPages.value = nextFailed
     }
-    const next = resolvedPageUrls.value.slice()
-    next[idx] = res.url
-    resolvedPageUrls.value = next
-    return res.url
+    return blobUrl
   } catch {
-    if (session !== loadSessionId) return null
-    const next = resolvedPageUrls.value.slice()
-    next[idx] = rawUrl
-    resolvedPageUrls.value = next
-    return rawUrl
+    // Don't fall back to the raw URL: an <img> request would go through the HTTP cache
+    if (session === loadSessionId) onPageError(idx)
+    return null
   } finally {
     if (session === loadSessionId) {
       resolvingIndices.delete(idx)
@@ -1428,7 +1441,7 @@ function hydratePagesForCurrentPosition() {
     return
   }
 
-  // Paged mode: immediately resolve visible pages, then cache + warm next 3 pages
+  // Paged mode: immediately resolve visible pages, then load + warm next 3 pages
   const visible = displayedPagedIndices.value
   for (const idx of visible) {
     void ensurePageResolved(idx)
@@ -1499,7 +1512,7 @@ watch(displayedPagedIndices, () => {
   }
 })
 
-// Vertical Scroll IntersectionObserver for progressive cache hydration
+// Vertical Scroll IntersectionObserver for progressive page loading
 let resolveObserver: IntersectionObserver | null = null
 const verticalRefs = new Map<number, HTMLElement>()
 
