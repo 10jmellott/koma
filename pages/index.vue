@@ -35,13 +35,17 @@
         </div>
 
         <!-- Real Continue Reading Progress (excludes Erotica & 18+) -->
-        <div v-if="homeContinueReading.length" class="grid grid-cols-2 gap-gutter-md items-stretch">
+        <!-- Swipeable edge-to-edge row on mobile, wrapping grid from md up -->
+        <div
+          v-if="homeContinueReading.length"
+          class="flex items-stretch gap-gutter-md -mx-page-margin px-page-margin scroll-px-page-margin overflow-x-auto overflow-y-hidden overscroll-x-contain snap-x snap-proximity [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:px-0 md:grid md:grid-cols-5 md:gap-gutter-sm md:overflow-visible"
+        >
           <NuxtLink
-            v-for="(item, idx) in homeContinueReading.slice(0, 2)"
+            v-for="(item, idx) in homeContinueReading"
             :key="item.mangaId"
             :to="`/read/${item.chapterId}`"
             :style="{ '--stagger-index': idx }"
-            class="group koma-card-hover stagger-item h-full rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col justify-between"
+            class="group koma-card-hover stagger-item w-[42%] shrink-0 snap-start md:w-auto rounded-lg bg-surface-container-lowest border border-outline-variant overflow-hidden flex flex-col justify-between"
             @click="setActiveReaderMangaId(item.mangaId)"
           >
             <KomaCoverImage
@@ -55,7 +59,7 @@
                   {{ item.mangaTitle }}
                 </h3>
                 <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-                  Ch. {{ item.chapterNumber || '1' }} · p. {{ item.page }}
+                  Ch. {{ item.chapterNumber || '1' }} · <span class="whitespace-nowrap">p. {{ item.page }}</span>
                 </span>
               </div>
               <div class="w-full h-1 rounded-full bg-surface-container overflow-hidden">
@@ -262,7 +266,7 @@ const homeContinueReading = computed(() =>
       const rating = item.contentRating || getEntry(item.mangaId)?.contentRating
       return rating !== 'erotica' && rating !== 'pornographic'
     })
-    .slice(0, 6),
+    .slice(0, 10),
 )
 
 const discoveryTabs = [
