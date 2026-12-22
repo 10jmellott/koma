@@ -25,8 +25,8 @@
         data-reader-hud="top"
         :data-hud-visible="hudVisible"
         :inert="!hudVisible"
-        class="fixed top-0 inset-x-0 mx-auto px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm border-b z-30 transition-all duration-surface-enter ease-surface-enter"
-        :class="[readerWidthClass, hudSurfaceClass, hudVisible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-full pointer-events-none']"
+        class="reader-hud reader-hud-top p-gutter-sm flex items-center justify-between gap-gutter-sm z-30"
+        :class="[readerWidthClass, hudGlassClass]"
       >
         <button
           ref="backBtnRef"
@@ -269,9 +269,9 @@
         <Transition name="sheet">
           <div
             v-if="readerSettingsOpen"
-            class="fixed inset-x-0 mx-auto px-gutter-sm z-40 pointer-events-none"
+            class="fixed inset-x-gutter-md mx-auto z-40 pointer-events-none"
             :class="readerWidthClass"
-            :style="{ top: `${topHudHeight + 8}px` }"
+            :style="{ top: `${topHudExtent + 8}px` }"
           >
             <section
               id="reader-settings-sheet"
@@ -408,8 +408,8 @@
         data-reader-hud="bottom"
         :data-hud-visible="hudVisible"
         :inert="!hudVisible"
-        class="fixed bottom-0 inset-x-0 mx-auto px-page-margin py-gutter-md border-t flex items-center gap-gutter-md z-30 pb-safe transition-all duration-surface-enter ease-surface-enter"
-        :class="[readerWidthClass, hudSurfaceClass, hudVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-full pointer-events-none']"
+        class="reader-hud reader-hud-bottom px-page-margin py-gutter-md flex items-center gap-gutter-md z-30"
+        :class="[readerWidthClass, hudGlassClass]"
       >
         <template v-if="!isVertical">
           <button
@@ -575,14 +575,16 @@ const blobUrlsToRevoke = ref<string[]>([])
 const loading = ref(true)
 const errorMsg = ref('')
 const currentPage = ref(1)
-const hudVisible = ref(true)
+const pendingAutoHide = useState<boolean>('koma:readerAutoHideNext', () => false)
+const hudVisible = ref(!pendingAutoHide.value)
 const readerSettingsOpen = ref(false)
 const topHudRef = ref<HTMLElement | null>(null)
 const bottomHudRef = ref<HTMLElement | null>(null)
 const backBtnRef = ref<HTMLButtonElement | null>(null)
 const settingsBtnRef = ref<HTMLButtonElement | null>(null)
-const topHudHeight = ref(0)
-const bottomHudHeight = ref(0)
+// Space each floating menu takes up from its screen edge, including the gap to that edge
+const topHudExtent = ref(0)
+const bottomHudExtent = ref(0)
 const loadedPages = ref<Set<number>>(new Set())
 const chapterRevealed = ref(false)
 const failedPages = ref<Set<number>>(new Set())
@@ -629,8 +631,8 @@ const readerWidthClass = computed(() =>
 
 const verticalContainerStyle = computed(() => {
   const baseBottom = settings.value.verticalPageGap === 'seamless' ? 0 : 4
-  if (hudVisible.value && bottomHudHeight.value > 0) {
-    return { paddingBottom: `${baseBottom + bottomHudHeight.value}px` }
+  if (hudVisible.value && bottomHudExtent.value > 0) {
+    return { paddingBottom: `${baseBottom + bottomHudExtent.value}px` }
   }
   return { paddingBottom: `calc(${baseBottom}px + env(safe-area-inset-bottom))` }
 })
@@ -688,6 +690,7 @@ const canvasBgStyle = computed(() => {
 const canvasRootClass = computed(() =>
   isDarkCanvas.value ? 'text-[#E2E2E6]' : 'bg-surface text-on-surface',
 )
+const hudGlassClass = computed(() => (isDarkCanvas.value ? 'reader-hud-dark' : 'reader-hud-light'))
 const hudSurfaceClass = computed(() =>
   isDarkCanvas.value
     ? 'bg-[#1A1C1F]/95 backdrop-blur-sm border-[#42474F]'
@@ -706,8 +709,8 @@ const hudMutedClass = computed(() =>
 const hudAccentClass = computed(() => (isDarkCanvas.value ? 'text-[#A0CAFC]' : 'text-primary'))
 const hudBtnClass = computed(() =>
   isDarkCanvas.value
-    ? 'bg-[#1E2023] border border-transparent text-[#E2E2E6]'
-    : 'bg-surface-container border border-transparent text-on-surface',
+    ? 'bg-white/10 border border-transparent text-[#E2E2E6]'
+    : 'bg-on-surface/[0.07] border border-transparent text-on-surface',
 )
 const hudActiveBtnClass = computed(() =>
   isDarkCanvas.value
@@ -725,7 +728,7 @@ const hudAccentPillClass = computed(() =>
     : 'bg-primary/15 text-primary border border-primary/35',
 )
 const progressTrackClass = computed(() =>
-  isDarkCanvas.value ? 'bg-[#333538]' : 'bg-surface-container-highest',
+  isDarkCanvas.value ? 'bg-white/20' : 'bg-on-surface/15',
 )
 const progressFillClass = computed(() => (isDarkCanvas.value ? 'bg-[#A0CAFC]' : 'bg-primary'))
 
@@ -735,15 +738,7 @@ const pageFitImgClass = computed(() => {
   return 'w-full h-auto object-contain'
 })
 
-const pendingAutoHide = useState<boolean>('koma:readerAutoHideNext', () => false)
-
-let lastScrollY = 0
-let scrollAccum = 0
-let lastScrollDir: 'up' | 'down' | null = null
 let suppressScrollUntil = 0
-
-const HIDE_SCROLL_THRESHOLD = 44
-const SHOW_SCROLL_THRESHOLD = 36
 
 // Exact scroll depth recording & anchor-locked restoration state
 const SCROLL_SAVE_THROTTLE_MS = 150
@@ -869,7 +864,7 @@ function getVerticalScrollMetrics() {
   const docHeight = document.documentElement.scrollHeight
   const viewportHeight = window.innerHeight
   const maxScroll = Math.max(0, docHeight - viewportHeight)
-  const reservedBottom = isVertical.value && hudVisible.value ? bottomHudHeight.value : 0
+  const reservedBottom = isVertical.value && hudVisible.value ? bottomHudExtent.value : 0
   const baseMaxScroll = Math.max(0, maxScroll - reservedBottom)
   return { docHeight, viewportHeight, maxScroll, baseMaxScroll }
 }
@@ -935,9 +930,6 @@ function completePendingRestore() {
   const target = pendingRestore.value
   cancelPendingRestore()
   if (import.meta.client) {
-    lastScrollY = Math.max(0, window.scrollY)
-    scrollAccum = 0
-    lastScrollDir = null
     suppressScrollUntil = Date.now() + 250
   }
   if (target) {
@@ -998,9 +990,6 @@ function applyPendingRestore() {
 
   suppressScrollUntil = Date.now() + 350
   lastProgrammaticScrollY = clampedY
-  lastScrollY = clampedY
-  scrollAccum = 0
-  lastScrollDir = null
   window.scrollTo({ top: clampedY, behavior: 'auto' })
 
   if (areRestorePagesSettled(target)) {
@@ -1012,7 +1001,6 @@ function applyPendingRestore() {
       const finalY = Math.max(0, Math.min(finalMax, finalDesired))
       suppressScrollUntil = Date.now() + 300
       lastProgrammaticScrollY = finalY
-      lastScrollY = finalY
       window.scrollTo({ top: finalY, behavior: 'auto' })
       completePendingRestore()
     })
@@ -1064,7 +1052,7 @@ function setHudVisible(visible: boolean) {
   if (changed && import.meta.client && isVertical.value) {
     const y = Math.max(0, window.scrollY)
     const { baseMaxScroll } = getVerticalScrollMetrics()
-    if (y >= baseMaxScroll - bottomHudHeight.value - 24) {
+    if (y >= baseMaxScroll - bottomHudExtent.value - 24) {
       suppressScrollUntil = Math.max(suppressScrollUntil, Date.now() + 300)
     }
   }
@@ -1076,18 +1064,11 @@ function setHudVisible(visible: boolean) {
 
 function toggleHud() {
   setHudVisible(!hudVisible.value)
-  scrollAccum = 0
-  lastScrollDir = null
-  if (import.meta.client) {
-    lastScrollY = Math.max(0, window.scrollY)
-  }
 }
 
 function onNextChapterNavigate() {
   pendingAutoHide.value = true
   setHudVisible(false)
-  scrollAccum = 0
-  lastScrollDir = null
   suppressScrollUntil = Date.now() + 600
 }
 
@@ -1097,53 +1078,17 @@ function handleScroll() {
 
   if (pendingRestore.value) {
     scheduleProgressUpdate()
-    if (Date.now() < suppressScrollUntil) {
-      lastScrollY = y
-      return
-    }
-    if (Math.abs(y - lastProgrammaticScrollY) > 24) {
-      cancelPendingRestore()
-    } else {
-      lastScrollY = y
-      return
-    }
+    if (Date.now() < suppressScrollUntil) return
+    if (Math.abs(y - lastProgrammaticScrollY) <= 24) return
+    cancelPendingRestore()
   }
 
   scheduleProgressUpdate()
 
-  if (Date.now() < suppressScrollUntil) {
-    lastScrollY = y
-    return
-  }
+  if (Date.now() < suppressScrollUntil) return
 
   // Record exact scroll depth continuously in vertical mode
   scheduleScrollPersist()
-
-  // Keep HUD visible while user is adjusting the reader settings sheet
-  if (readerSettingsOpen.value) {
-    lastScrollY = y
-    return
-  }
-
-  const dy = y - lastScrollY
-  lastScrollY = y
-
-  if (Math.abs(dy) < 1) return
-
-  const dir: 'up' | 'down' = dy > 0 ? 'down' : 'up'
-  if (dir !== lastScrollDir) {
-    lastScrollDir = dir
-    scrollAccum = 0
-  }
-  scrollAccum += Math.abs(dy)
-
-  if (dir === 'down' && y > 48 && scrollAccum >= HIDE_SCROLL_THRESHOLD) {
-    if (hudVisible.value) setHudVisible(false)
-    scrollAccum = 0
-  } else if (dir === 'up' && (scrollAccum >= SHOW_SCROLL_THRESHOLD || y <= 8)) {
-    if (!hudVisible.value) setHudVisible(true)
-    scrollAccum = 0
-  }
 }
 
 // Navigation honoring RTL/LTR
@@ -1218,7 +1163,6 @@ function scrubVerticalToPosition(ev: MouseEvent) {
   cancelPendingRestore()
   suppressScrollUntil = Date.now() + 250
   const targetY = Math.round(ratio * maxScroll)
-  lastScrollY = targetY
   window.scrollTo({ top: targetY, behavior: 'smooth' })
   verticalScrollPercent.value = Number((ratio * 100).toFixed(2))
 }
@@ -1696,7 +1640,6 @@ async function loadChapter(skipScrollRestore = false) {
           applyPendingRestore()
         } else if (skipScrollRestore && import.meta.client) {
           suppressScrollUntil = Date.now() + 500
-          lastScrollY = 0
           window.scrollTo({ top: 0, behavior: 'auto' })
         }
         scheduleProgressUpdate()
@@ -1716,11 +1659,6 @@ async function loadChapter(skipScrollRestore = false) {
 
 function revealHudWithFocus() {
   setHudVisible(true)
-  scrollAccum = 0
-  lastScrollDir = null
-  if (import.meta.client) {
-    lastScrollY = Math.max(0, window.scrollY)
-  }
   nextTick(() => {
     backBtnRef.value?.focus()
   })
@@ -1795,10 +1733,7 @@ watch(chapterId, (newId, oldId) => {
       setHudVisible(false)
       pendingAutoHide.value = false
     }
-    scrollAccum = 0
-    lastScrollDir = null
     suppressScrollUntil = Date.now() + 600
-    lastScrollY = 0
   }
   if (import.meta.client) window.scrollTo({ top: 0, behavior: 'auto' })
   void loadChapter(isNextChapterNav)
@@ -1821,13 +1756,13 @@ watch(isVertical, (val) => {
 
 let hudResizeObserver: ResizeObserver | null = null
 
-function measureHudHeights() {
+function measureHudExtents() {
   if (!import.meta.client) return
   if (topHudRef.value) {
-    topHudHeight.value = Math.ceil(topHudRef.value.getBoundingClientRect().height)
+    topHudExtent.value = Math.ceil(topHudRef.value.offsetHeight + parseFloat(getComputedStyle(topHudRef.value).top))
   }
   if (bottomHudRef.value) {
-    bottomHudHeight.value = Math.ceil(bottomHudRef.value.getBoundingClientRect().height)
+    bottomHudExtent.value = Math.ceil(bottomHudRef.value.offsetHeight + parseFloat(getComputedStyle(bottomHudRef.value).bottom))
   }
 }
 
@@ -1842,15 +1777,14 @@ onMounted(() => {
     pendingAutoHide.value = false
     suppressScrollUntil = Date.now() + 600
   }
-  measureHudHeights()
+  measureHudExtents()
   if (typeof ResizeObserver !== 'undefined') {
     hudResizeObserver = new ResizeObserver(() => {
-      measureHudHeights()
+      measureHudExtents()
     })
     if (topHudRef.value) hudResizeObserver.observe(topHudRef.value)
     if (bottomHudRef.value) hudResizeObserver.observe(bottomHudRef.value)
   }
-  lastScrollY = Math.max(0, window.scrollY)
   window.addEventListener('keydown', handleKeydown)
   window.addEventListener('resize', handleResize)
   window.addEventListener('scroll', handleScroll, { passive: true })
