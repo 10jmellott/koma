@@ -266,40 +266,27 @@
                       </div>
                     </div>
 
-                    <!-- Themes & Content (Expandable) -->
-                    <div
-                      v-if="otherTags.length"
-                      class="flex flex-col gap-gutter-xs border-t border-outline-variant pt-gutter-sm"
-                    >
-                      <button
-                        type="button"
-                        class="flex items-center justify-between text-left"
-                        @click="showThemes = !showThemes"
-                      >
-                        <span class="font-label text-label-sm text-on-surface-variant">
-                          {{ showThemes ? 'Hide themes & content' : `Show themes & content (${otherTags.length})` }}
+                    <!-- Themes & Content -->
+                    <div class="flex flex-col gap-gutter-xs border-t border-outline-variant pt-gutter-sm">
+                      <div class="flex items-baseline justify-between">
+                        <span class="font-label text-label-sm text-on-surface">Themes &amp; content</span>
+                        <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+                          {{ themeContentTags.length }}
                         </span>
-                        <KomaIcon
-                          name="expand_more"
-                          size-class="text-title-sm text-on-surface-variant transition-transform duration-surface-enter ease-spring"
-                          :class="showThemes ? 'rotate-180' : ''"
-                        />
-                      </button>
-                      <KomaCollapse :open="showThemes">
-                        <div class="pt-gutter-xs flex flex-wrap gap-1.5">
-                          <button
-                            v-for="tag in otherTags"
-                            :key="tag.id"
-                            type="button"
-                            :aria-pressed="tagState(tag.id) !== 'default'"
-                            class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm select-none transition-all duration-state-change ease-spring active:scale-[0.94]"
-                            :class="tagChipClass(tag.id)"
-                            @click="cycleTag(tag.id)"
-                          >
-                            <span>{{ tagChipPrefix(tag.id) }}{{ tag.name }}</span>
-                          </button>
-                        </div>
-                      </KomaCollapse>
+                      </div>
+                      <div class="flex flex-wrap gap-1.5">
+                        <button
+                          v-for="tag in themeContentTags"
+                          :key="tag.id"
+                          type="button"
+                          :aria-pressed="tagState(tag.id) !== 'default'"
+                          class="inline-flex items-center gap-1 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm select-none transition-all duration-state-change ease-spring active:scale-[0.94]"
+                          :class="tagChipClass(tag.id)"
+                          @click="cycleTag(tag.id)"
+                        >
+                          <span>{{ tagChipPrefix(tag.id) }}{{ tag.name }}</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </KomaCollapse>
@@ -438,7 +425,6 @@ interface SearchPageState {
   query: string
   tagsExpanded: boolean
   optionsExpanded: boolean
-  showThemes: boolean
   sortBy: 'rating' | 'relevance' | 'latestUploadedChapter' | 'followedCount'
   selectedRatings: ContentRating[]
   selectedStatuses: PublicationStatus[]
@@ -459,7 +445,6 @@ const searchState = useState<SearchPageState>('koma:searchPageState', () => ({
   query: '',
   tagsExpanded: false,
   optionsExpanded: false,
-  showThemes: false,
   sortBy: settings.value.defaultSort,
   selectedRatings: [...settings.value.contentRatings],
   selectedStatuses: [],
@@ -556,10 +541,6 @@ const allTags = computed({
   set: (v: Array<{ id: string; name: string; group: string }>) => { searchState.value.allTags = v },
 })
 const loadingTags = ref(searchState.value.allTags.length === 0)
-const showThemes = computed({
-  get: () => searchState.value.showThemes,
-  set: (v: boolean) => { searchState.value.showThemes = v },
-})
 const results = computed({
   get: () => searchState.value.results,
   set: (v: NormalizedManga[]) => { searchState.value.results = v },
@@ -588,7 +569,7 @@ const formatTags = computed(() =>
     .sort((a, b) => a.name.localeCompare(b.name)),
 )
 
-const otherTags = computed(() =>
+const themeContentTags = computed(() =>
   allTags.value
     .filter((t) => t.group === 'theme' || t.group === 'content')
     .sort((a, b) => a.name.localeCompare(b.name)),
@@ -814,9 +795,6 @@ onMounted(async () => {
       excludedTagIds.value = excludedTagIds.value.filter((id) => id !== found.id)
       optionsExpanded.value = true
       tagsExpanded.value = true
-      if (found.group === 'theme' || found.group === 'content') {
-        showThemes.value = true
-      }
       needsFreshSearch = true
     }
     shouldStripQuery = true
