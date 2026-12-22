@@ -94,7 +94,8 @@ function resetDrag() {
 
 // A swipe must not follow the row's links, and tapping an open row only closes it
 function onClickCapture(ev: MouseEvent) {
-  if (!swiped && !pressedWhileOpen) return
+  // Keyboard clicks report detail 0 and never follow a swipe or press
+  if (ev.detail === 0 || (!swiped && !pressedWhileOpen)) return
   ev.preventDefault()
   ev.stopPropagation()
   if (!swiped) emit('update:open', false)
