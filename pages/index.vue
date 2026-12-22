@@ -346,7 +346,7 @@ const headerSubtitle = computed(() => {
     : `${formatLanguageCode(settings.value.chapterLanguage)} catalog`
   const savedCount = allEntries.value.length
   return savedCount > 0
-    ? `${langLabel} · ${savedCount} in library`
+    ? `${langLabel} · ${savedCount} on shelf`
     : `${langLabel} · Live MangaDex feed`
 })
 

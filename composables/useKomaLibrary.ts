@@ -1,21 +1,11 @@
 import type { ContentRating, NormalizedManga } from '~/types/mangadex'
 
-export type LibraryStatus = 'reading' | 'plan_to_read' | 'completed' | 'on_hold'
-
-export interface Shelf {
-  id: string
-  name: string
-  createdAt: string
-}
-
 export interface LibraryEntry {
   mangaId: string
   title: string
   coverUrl: string | null
   contentRating: ContentRating
   genres: string[]
-  status: LibraryStatus
-  shelfIds: string[]
   lastKnownChapter: string | null
   preferredGroupId: string | null
   preferredGroupName: string | null
@@ -61,7 +51,6 @@ export interface ReadChapterRecord {
 }
 
 interface PersistedLibraryState {
-  shelves: Shelf[]
   entries: Record<string, LibraryEntry>
   progress: Record<string, ReadingProgress>
   readChapters: Record<string, ReadChapterRecord>
@@ -70,65 +59,39 @@ interface PersistedLibraryState {
 
 const STORAGE_KEY = 'koma_library_v1'
 
-const DEFAULT_SHELVES: Shelf[] = [
-  { id: 'comfort-reads', name: 'Comfort Reads', createdAt: '2026-01-01T00:00:00.000Z' },
-  { id: 'weekend-binge', name: 'Weekend Binge', createdAt: '2026-01-01T00:00:00.000Z' },
-  { id: 'completed', name: 'Completed', createdAt: '2026-01-01T00:00:00.000Z' },
-]
+function emptyState(): PersistedLibraryState {
+  return {
+    entries: {},
+    progress: {},
+    readChapters: {},
+    chapterScroll: {},
+  }
+}
+
+// Older saves carried a status and custom shelves per series; every saved series now sits on the one shelf
+function toShelfEntry(saved: LibraryEntry & { status?: unknown; shelfIds?: unknown }): LibraryEntry {
+  const { status: _status, shelfIds: _shelfIds, ...entry } = saved
+  return entry
+}
 
 function loadState(): PersistedLibraryState {
-  if (!import.meta.client) {
-    return {
-      shelves: [...DEFAULT_SHELVES],
-      entries: {},
-      progress: {},
-      readChapters: {},
-      chapterScroll: {},
-    }
-  }
+  if (!import.meta.client) return emptyState()
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (!raw) {
-      return {
-        shelves: [...DEFAULT_SHELVES],
-        entries: {},
-        progress: {},
-        readChapters: {},
-        chapterScroll: {},
-      }
-    }
+    if (!raw) return emptyState()
     const parsed = JSON.parse(raw) as Partial<PersistedLibraryState>
     return {
-      shelves: Array.isArray(parsed.shelves) && parsed.shelves.length > 0 ? parsed.shelves : [...DEFAULT_SHELVES],
-      entries: parsed.entries || {},
+      entries: Object.fromEntries(
+        Object.entries(parsed.entries || {}).map(([id, entry]) => [id, toShelfEntry(entry)]),
+      ),
       progress: parsed.progress || {},
       readChapters: parsed.readChapters || {},
       chapterScroll: parsed.chapterScroll || {},
     }
   } catch {
-    return {
-      shelves: [...DEFAULT_SHELVES],
-      entries: {},
-      progress: {},
-      readChapters: {},
-      chapterScroll: {},
-    }
+    return emptyState()
   }
 }
-
-export const LIBRARY_STATUS_LABELS: Record<LibraryStatus, string> = {
-  reading: 'Reading',
-  plan_to_read: 'Plan to Read',
-  completed: 'Completed',
-  on_hold: 'On Hold',
-}
-
-export const LIBRARY_STATUS_ORDER: LibraryStatus[] = [
-  'reading',
-  'plan_to_read',
-  'completed',
-  'on_hold',
-]
 
 export function useKomaLibrary() {
   const state = useState<PersistedLibraryState>('koma:library', () => loadState())
@@ -146,63 +109,27 @@ export function useKomaLibrary() {
     return state.value.entries[mangaId] || null
   }
 
-  function isInLibrary(mangaId: string): boolean {
-    return Boolean(state.value.entries[mangaId])
-  }
-
-  function saveToLibrary(
+  function toggleShelf(
     manga: Pick<NormalizedManga, 'id' | 'title' | 'coverUrl' | 'contentRating' | 'tags' | 'lastChapter'>,
-    status: LibraryStatus = 'reading',
-    shelfId?: string,
   ) {
+    if (state.value.entries[manga.id]) {
+      delete state.value.entries[manga.id]
+      persist()
+      return
+    }
     const now = new Date().toISOString()
-    const existing = state.value.entries[manga.id]
-    const defaultShelf = status === 'completed' ? 'completed' : shelfId || 'comfort-reads'
-    const shelfIds = existing
-      ? Array.from(new Set(shelfId ? [...existing.shelfIds, shelfId] : existing.shelfIds))
-      : [defaultShelf]
-
     state.value.entries[manga.id] = {
       mangaId: manga.id,
       title: manga.title,
       coverUrl: manga.coverUrl,
       contentRating: manga.contentRating,
       genres: manga.tags.filter((t) => t.group === 'genre' || t.group === 'theme').slice(0, 5).map((t) => t.name),
-      status,
-      shelfIds,
-      lastKnownChapter: manga.lastChapter ?? existing?.lastKnownChapter ?? null,
-      preferredGroupId: existing?.preferredGroupId ?? null,
-      preferredGroupName: existing?.preferredGroupName ?? null,
-      addedAt: existing?.addedAt || now,
+      lastKnownChapter: manga.lastChapter ?? null,
+      preferredGroupId: null,
+      preferredGroupName: null,
+      addedAt: now,
       updatedAt: now,
     }
-    persist()
-  }
-
-  function cycleStatus(
-    manga: Pick<NormalizedManga, 'id' | 'title' | 'coverUrl' | 'contentRating' | 'tags' | 'lastChapter'>,
-  ): LibraryStatus {
-    const existing = state.value.entries[manga.id]
-    if (!existing) {
-      saveToLibrary(manga, 'reading')
-      return 'reading'
-    }
-    const idx = LIBRARY_STATUS_ORDER.indexOf(existing.status)
-    const nextStatus = LIBRARY_STATUS_ORDER[(idx + 1) % LIBRARY_STATUS_ORDER.length]
-    const shelfIds = new Set(existing.shelfIds)
-    if (nextStatus === 'completed') shelfIds.add('completed')
-    state.value.entries[manga.id] = {
-      ...existing,
-      status: nextStatus,
-      shelfIds: Array.from(shelfIds),
-      updatedAt: new Date().toISOString(),
-    }
-    persist()
-    return nextStatus
-  }
-
-  function removeFromLibrary(mangaId: string) {
-    delete state.value.entries[mangaId]
     persist()
   }
 
@@ -213,43 +140,6 @@ export function useKomaLibrary() {
       ...existing,
       preferredGroupId: groupId,
       preferredGroupName: groupName,
-      updatedAt: new Date().toISOString(),
-    }
-    persist()
-  }
-
-  function createShelf(name: string): Shelf | null {
-    const trimmed = name.trim()
-    if (!trimmed) return null
-    const id = trimmed
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '') || `shelf-${Date.now()}`
-    if (state.value.shelves.some((s) => s.id === id)) {
-      return state.value.shelves.find((s) => s.id === id) || null
-    }
-    const shelf: Shelf = {
-      id,
-      name: trimmed,
-      createdAt: new Date().toISOString(),
-    }
-    state.value.shelves = [...state.value.shelves, shelf]
-    persist()
-    return shelf
-  }
-
-  function toggleMangaShelf(mangaId: string, shelfId: string) {
-    const entry = state.value.entries[mangaId]
-    if (!entry) return
-    const set = new Set(entry.shelfIds)
-    if (set.has(shelfId)) {
-      set.delete(shelfId)
-    } else {
-      set.add(shelfId)
-    }
-    state.value.entries[mangaId] = {
-      ...entry,
-      shelfIds: Array.from(set),
       updatedAt: new Date().toISOString(),
     }
     persist()
@@ -344,28 +234,23 @@ export function useKomaLibrary() {
 
   const continueReadingList = computed(() => recentlyReadList.value.slice(0, 6))
 
-  // Deduplicated manga IDs the user has actually read (progress + completed readChapters), ordered most recent first
-  const readMangaIds = computed(() => {
-    const latestTimestampByManga = new Map<string, number>()
-    for (const prog of Object.values(state.value.progress)) {
-      const ts = new Date(prog.updatedAt).getTime() || 0
-      latestTimestampByManga.set(prog.mangaId, Math.max(latestTimestampByManga.get(prog.mangaId) ?? 0, ts))
-    }
+  const shelfMangaIds = computed(() => allEntries.value.map((e) => e.mangaId))
+
+  const readChaptersByManga = computed(() => {
+    const byManga = new Map<string, ReadChapterRecord[]>()
     for (const rec of Object.values(state.value.readChapters)) {
-      if (!rec.mangaId) continue
-      const ts = new Date(rec.readAt).getTime() || 0
-      latestTimestampByManga.set(rec.mangaId, Math.max(latestTimestampByManga.get(rec.mangaId) ?? 0, ts))
+      const records = byManga.get(rec.mangaId)
+      if (records) records.push(rec)
+      else byManga.set(rec.mangaId, [rec])
     }
-    return Array.from(latestTimestampByManga.entries())
-      .sort((a, b) => b[1] - a[1])
-      .map(([id]) => id)
+    return byManga
   })
 
   function getMangaReadBaseline(mangaId: string): {
     readChapterIds: Set<string>
     readChapterNumbers: Set<string>
     highestNumericChapter: number | null
-    lastReadAt: number
+    newSince: number
   } {
     const readChapterIds = new Set<string>()
     const readChapterNumbers = new Set<string>()
@@ -389,8 +274,7 @@ export function useKomaLibrary() {
       lastReadAt = Math.max(lastReadAt, new Date(prog.updatedAt).getTime() || 0)
     }
 
-    for (const rec of Object.values(state.value.readChapters)) {
-      if (rec.mangaId !== mangaId) continue
+    for (const rec of readChaptersByManga.value.get(mangaId) ?? []) {
       readChapterIds.add(rec.chapterId)
       recordNumber(rec.chapterNumber)
       lastReadAt = Math.max(lastReadAt, new Date(rec.readAt).getTime() || 0)
@@ -400,18 +284,9 @@ export function useKomaLibrary() {
       readChapterIds,
       readChapterNumbers,
       highestNumericChapter,
-      lastReadAt,
+      // Nothing read yet: only chapters published since the series was shelved count as new
+      newSince: lastReadAt || new Date(state.value.entries[mangaId]?.addedAt ?? 0).getTime() || 0,
     }
-  }
-
-  const shelves = computed(() => state.value.shelves)
-
-  function getEntriesForShelf(shelfId: string): LibraryEntry[] {
-    if (shelfId === 'all') return allEntries.value
-    if (shelfId === 'completed') {
-      return allEntries.value.filter((e) => e.status === 'completed' || e.shelfIds.includes('completed'))
-    }
-    return allEntries.value.filter((e) => e.shelfIds.includes(shelfId))
   }
 
   // Private Local Reading Insights (zero telemetry, 100% computed on-device)
@@ -533,20 +408,14 @@ export function useKomaLibrary() {
 
   return {
     state,
-    shelves,
     allEntries,
     recentlyReadList,
-    readMangaIds,
+    shelfMangaIds,
     continueReadingList,
     insights,
     getEntry,
-    isInLibrary,
-    saveToLibrary,
-    cycleStatus,
-    removeFromLibrary,
+    toggleShelf,
     setPreferredGroup,
-    createShelf,
-    toggleMangaShelf,
     recordProgress,
     markChapterRead,
     isChapterRead,
@@ -556,7 +425,6 @@ export function useKomaLibrary() {
     getMangaReadBaseline,
     saveChapterScroll,
     getChapterScroll,
-    getEntriesForShelf,
     clearReadingHistory,
   }
 }

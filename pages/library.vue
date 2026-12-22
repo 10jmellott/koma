@@ -132,136 +132,56 @@
           </template>
         </div>
 
-        <!-- Shelves Panel -->
+        <!-- Shelf Panel -->
         <div
-          v-else-if="activeTab === 'shelves'"
-          key="shelves"
+          v-else-if="activeTab === 'shelf'"
+          key="shelf"
           role="tabpanel"
-          aria-labelledby="tab-shelves"
-          class="flex flex-col gap-gutter-lg"
+          aria-labelledby="tab-shelf"
+          class="flex flex-col gap-gutter-sm"
         >
-          <!-- Custom Shelves Pill Row -->
-          <section aria-label="Custom shelves" class="flex flex-col gap-gutter-sm">
-            <div class="flex flex-wrap items-center gap-gutter-sm">
-              <KomaChip
-                interactive
-                :active="selectedShelfId === 'all'"
-                :variant="selectedShelfId === 'all' ? 'primary' : 'default'"
-                @click="selectShelf('all')"
+          <KomaEmptyState
+            v-if="!allEntries.length"
+            icon="collections_bookmark"
+            title="Your shelf is empty"
+            description="Open any series and tap Add to shelf to keep it here and get its updates."
+          >
+            <template #action>
+              <NuxtLink
+                to="/search"
+                class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm transition-colors duration-state-change"
               >
-                All ({{ allEntries.length }})
-              </KomaChip>
-
-              <KomaChip
-                v-for="shelf in shelves"
-                :key="shelf.id"
-                interactive
-                :active="selectedShelfId === shelf.id"
-                :variant="selectedShelfId === shelf.id ? 'primary' : 'default'"
-                @click="selectShelf(shelf.id)"
-              >
-                {{ shelf.name }} ({{ getEntriesForShelf(shelf.id).length }})
-              </KomaChip>
-
-              <KomaChip
-                interactive
-                variant="secondary"
-                @click="showNewShelfForm = !showNewShelfForm"
-              >
-                <KomaIcon
-                  name="add"
-                  size-class="text-body-sm transition-transform duration-surface-enter ease-spring"
-                  :class="showNewShelfForm ? 'rotate-45' : ''"
-                />
-                <span>New Shelf</span>
-              </KomaChip>
-            </div>
-
-            <KomaCollapse :open="showNewShelfForm">
-              <form
-                class="rounded-lg bg-surface-container-low border border-outline-variant p-gutter-sm flex items-center gap-gutter-sm"
-                @submit.prevent="handleCreateShelf"
-              >
-                <input
-                  v-model="newShelfName"
-                  type="text"
-                  maxlength="32"
-                  placeholder="Shelf name (e.g. Late Night Reads)"
-                  class="flex-1 rounded-sm bg-surface-container-lowest border border-outline-variant px-gutter-md py-gutter-xs font-body text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-1 focus:ring-primary"
-                >
-                <button
-                  type="submit"
-                  :disabled="!newShelfName.trim()"
-                  class="rounded-full bg-primary border border-primary text-on-primary px-gutter-md py-gutter-xs font-label text-label-sm active:scale-95 transition-transform duration-state-change disabled:opacity-40"
-                >
-                  Create
-                </button>
-              </form>
-            </KomaCollapse>
-          </section>
-
-          <!-- Shelf Series List -->
-          <section aria-label="Shelf series" class="flex flex-col gap-gutter-sm">
-            <KomaEmptyState
-              v-if="!paginatedShelfEntries.length"
-              icon="collections_bookmark"
-              :title="allEntries.length ? 'This shelf is empty' : 'Your reading shelf is quiet'"
-              :description="
-                allEntries.length
-                  ? 'Open any series in your library to assign it to this shelf.'
-                  : 'Bookmark series from Reading Desk or Search to organize them into custom shelves.'
-              "
-            >
-              <template #action>
-                <NuxtLink
-                  to="/search"
-                  class="rounded-full bg-primary border border-primary text-on-primary px-gutter-lg py-gutter-xs font-label text-label-sm transition-colors duration-state-change"
-                >
-                  Browse catalog
-                </NuxtLink>
-              </template>
-            </KomaEmptyState>
-
-            <template v-else>
-              <KomaMangaRowCard
-                v-for="(entry, idx) in paginatedShelfEntries"
-                :key="entry.mangaId"
-                :to="`/manga/${entry.mangaId}`"
-                :title="entry.title"
-                :cover-url="entry.coverUrl"
-                :subtitle="buildShelfSubtitle(entry)"
-                :content-rating="entry.contentRating"
-                :tags="entry.genres"
-                :max-tags="2"
-                :style="{ '--stagger-index': idx }"
-                class="stagger-item"
-              >
-                <template #right>
-                  <span
-                    class="inline-flex items-center font-mono text-mono-sm px-gutter-sm py-0.5 rounded-full tabular-nums"
-                    :class="
-                      entry.status === 'reading'
-                        ? 'bg-primary border border-primary text-on-primary'
-                        : 'bg-surface-container border border-surface-container text-on-surface-variant'
-                    "
-                  >
-                    {{ statusShortBadge(entry.status) }}
-                  </span>
-                </template>
-              </KomaMangaRowCard>
-
-              <KomaPagination
-                :page="shelfPage"
-                :page-size="shelfPageSize"
-                :total="shelfEntries.length"
-                aria-label="Library pages"
-                @update:page="shelfPage = $event"
-              />
+                Browse catalog
+              </NuxtLink>
             </template>
-          </section>
+          </KomaEmptyState>
+
+          <template v-else>
+            <KomaMangaRowCard
+              v-for="(entry, idx) in paginatedShelf"
+              :key="entry.mangaId"
+              :to="`/manga/${entry.mangaId}`"
+              :title="entry.title"
+              :cover-url="entry.coverUrl"
+              :subtitle="buildShelfSubtitle(entry)"
+              :content-rating="entry.contentRating"
+              :tags="entry.genres"
+              :max-tags="2"
+              :style="{ '--stagger-index': idx }"
+              class="stagger-item"
+            />
+
+            <KomaPagination
+              :page="shelfPage"
+              :page-size="shelfPageSize"
+              :total="allEntries.length"
+              aria-label="Shelf pages"
+              @update:page="shelfPage = $event"
+            />
+          </template>
         </div>
 
-        <!-- Updates Panel (Read Manga Only, Merged per Manga with Unread Chapter Count) -->
+        <!-- Updates Panel (Shelf Only, Merged per Manga with Unread Chapter Count) -->
         <div
           v-else
           key="updates"
@@ -270,11 +190,14 @@
           class="flex flex-col gap-gutter-lg"
         >
           <div
-            v-if="readMangaIds.length"
+            v-if="shelfMangaIds.length"
             class="flex items-center justify-between gap-gutter-sm"
           >
             <span class="font-body text-body-sm text-on-surface-variant">
-              Tracking {{ readMangaIds.length }} read {{ readMangaIds.length === 1 ? 'series' : 'series' }}
+              Tracking {{ shelfMangaIds.length }} series on your shelf
+              <template v-if="libraryState.uncheckedCount && !loadingUpdates">
+                · {{ libraryState.uncheckedCount }} couldn't be checked
+              </template>
             </span>
             <button
               type="button"
@@ -289,10 +212,10 @@
           </div>
 
           <KomaEmptyState
-            v-if="!readMangaIds.length"
+            v-if="!shelfMangaIds.length"
             icon="notifications_none"
             title="No updates yet"
-            description="Updates are tracked for manga you've read. Start reading a series to see new unread chapters here."
+            description="Updates are tracked for manga on your shelf. Add a series to see its new chapters here."
           >
             <template #action>
               <NuxtLink
@@ -333,8 +256,8 @@
           <KomaEmptyState
             v-else-if="!mergedUpdates.length"
             icon="done_all"
-            title="You're all caught up"
-            :description="`No unread new chapters across the ${readMangaIds.length} ${readMangaIds.length === 1 ? 'series' : 'series'} you've read.`"
+            :title="libraryState.uncheckedCount ? 'No new chapters found' : 'You\'re all caught up'"
+            :description="`No unread new chapters across the ${shelfMangaIds.length} series on your shelf.`"
           >
             <template #action>
               <button
@@ -433,7 +356,7 @@
 
 <script setup lang="ts">
 import type { ContentRating, NormalizedChapter, NormalizedManga } from '~/types/mangadex'
-import type { LibraryEntry, LibraryStatus, ReadingProgress } from '~/composables/useKomaLibrary'
+import type { LibraryEntry, ReadingProgress } from '~/composables/useKomaLibrary'
 import {
   formatChapterLabel,
   formatRelativeTime,
@@ -446,20 +369,17 @@ useHead({
 
 const { settings } = useKomaSettings()
 const {
-  shelves,
   allEntries,
   recentlyReadList,
-  readMangaIds,
+  shelfMangaIds,
   getEntry,
-  getEntriesForShelf,
   getProgress,
   removeProgress,
   restoreProgress,
   getMangaReadBaseline,
-  createShelf,
 } = useKomaLibrary()
 const { isMangaCached } = useOfflineDownloads()
-const { fetchReadMangaFeeds } = useMangaDex()
+const { fetchShelfFeeds } = useMangaDex()
 const { setActiveReaderMangaId } = useAppNavigation()
 
 interface FetchedMangaFeed {
@@ -482,28 +402,30 @@ interface MergedMangaUpdate {
 }
 
 interface LibraryPageState {
-  activeTab: 'recent' | 'shelves' | 'updates'
+  activeTab: 'recent' | 'shelf' | 'updates'
   recentPage: number
-  selectedShelfId: string
   shelfPage: number
   updatesPage: number
-  readFeeds: Record<string, FetchedMangaFeed>
+  shelfFeeds: Record<string, FetchedMangaFeed>
   loadedUpdatesKey: string
+  updatesRequestId: number
+  uncheckedCount: number
 }
 
 const libraryState = useState<LibraryPageState>('koma:libraryPageState', () => ({
   activeTab: 'recent',
   recentPage: 1,
-  selectedShelfId: 'all',
   shelfPage: 1,
   updatesPage: 1,
-  readFeeds: {},
+  shelfFeeds: {},
   loadedUpdatesKey: '',
+  updatesRequestId: 0,
+  uncheckedCount: 0,
 }))
 
 const activeTab = computed({
   get: () => libraryState.value.activeTab,
-  set: (val: 'recent' | 'shelves' | 'updates') => {
+  set: (val: 'recent' | 'shelf' | 'updates') => {
     libraryState.value.activeTab = val
   },
 })
@@ -515,25 +437,17 @@ const recentPage = computed({
 })
 const recentPageSize = 8
 
-const selectedShelfId = computed({
-  get: () => libraryState.value.selectedShelfId,
-  set: (val: string) => {
-    libraryState.value.selectedShelfId = val
-  },
-})
-const showNewShelfForm = ref(false)
-const newShelfName = ref('')
-
+const shelfPageSize = 8
 const shelfPage = computed({
-  get: () => libraryState.value.shelfPage,
+  // Clamp so removing the last series on the final page falls back to the previous page
+  get: () => Math.min(libraryState.value.shelfPage, Math.max(1, Math.ceil(allEntries.value.length / shelfPageSize))),
   set: (val: number) => {
     libraryState.value.shelfPage = val
   },
 })
-const shelfPageSize = 8
 
 const updatesPage = computed({
-  get: () => libraryState.value.updatesPage,
+  get: () => Math.min(libraryState.value.updatesPage, Math.max(1, Math.ceil(mergedUpdates.value.length / updatesPageSize))),
   set: (val: number) => {
     libraryState.value.updatesPage = val
   },
@@ -542,19 +456,25 @@ const updatesPageSize = 10
 const loadingUpdates = ref(false)
 const updatesError = ref('')
 
+// Series with no numbered chapter read yet find new chapters by date rather than chapter number
+const byPublishDateIds = computed(
+  () => new Set(shelfMangaIds.value.filter((id) => getMangaReadBaseline(id).highestNumericChapter === null)),
+)
+
 const currentUpdatesKey = computed(() =>
   [
-    [...readMangaIds.value].sort().join(','),
+    [...shelfMangaIds.value].sort().join(','),
+    [...byPublishDateIds.value].sort().join(','),
     settings.value.chapterLanguage,
   ].join('|'),
 )
 
-// Merge unread updates per read manga (deduplicated across multiple scanlation groups)
+// Merge unread updates per shelved manga (deduplicated across multiple scanlation groups)
 const mergedUpdates = computed<MergedMangaUpdate[]>(() => {
   const results: MergedMangaUpdate[] = []
 
-  for (const mangaId of readMangaIds.value) {
-    const feed = libraryState.value.readFeeds[mangaId]
+  for (const mangaId of shelfMangaIds.value) {
+    const feed = libraryState.value.shelfFeeds[mangaId]
     if (!feed || !feed.chapters.length) continue
 
     const baseline = getMangaReadBaseline(mangaId)
@@ -593,7 +513,7 @@ const mergedUpdates = computed<MergedMangaUpdate[]>(() => {
         }
       } else {
         const pubTime = new Date(ch.publishAt).getTime() || 0
-        if (pubTime > baseline.lastReadAt) {
+        if (pubTime > baseline.newSince) {
           unreadNew.push(ch)
         }
       }
@@ -661,7 +581,7 @@ const updatesBadge = computed(() => {
 
 const libraryTabs = computed(() => [
   { id: 'recent', label: 'Recently Read' },
-  { id: 'shelves', label: 'Shelves' },
+  { id: 'shelf', label: 'Shelf' },
   { id: 'updates', label: 'Updates', badge: updatesBadge.value },
 ])
 
@@ -732,21 +652,14 @@ watch(
 
 onBeforeUnmount(stopUndoTimer)
 
-const shelfEntries = computed(() => getEntriesForShelf(selectedShelfId.value))
-
-const paginatedShelfEntries = computed(() => {
+const paginatedShelf = computed(() => {
   const start = (shelfPage.value - 1) * shelfPageSize
-  return shelfEntries.value.slice(start, start + shelfPageSize)
+  return allEntries.value.slice(start, start + shelfPageSize)
 })
 
 const paginatedMergedUpdates = computed(() => {
   const start = (updatesPage.value - 1) * updatesPageSize
   return mergedUpdates.value.slice(start, start + updatesPageSize)
-})
-
-const selectedShelfName = computed(() => {
-  if (selectedShelfId.value === 'all') return 'All Shelves'
-  return shelves.value.find((s) => s.id === selectedShelfId.value)?.name || 'Shelf'
 })
 
 const headerSubtitle = computed(() => {
@@ -757,12 +670,12 @@ const headerSubtitle = computed(() => {
   }
   if (activeTab.value === 'updates') {
     const seriesCount = mergedUpdates.value.length
-    if (!readMangaIds.value.length) return 'Updates · No read series yet'
-    if (!seriesCount) return `All caught up · ${readMangaIds.value.length} read series`
+    if (!shelfMangaIds.value.length) return 'Updates · Nothing on your shelf yet'
+    if (!seriesCount) return `All caught up · ${shelfMangaIds.value.length} series on your shelf`
     return `${seriesCount} series · ${upd} unread ${upd === 1 ? 'chapter' : 'chapters'}`
   }
-  const count = shelfEntries.value.length
-  return `${selectedShelfName.value} · ${count} series${upd ? ` · ${upd} new` : ''}`
+  const count = allEntries.value.length
+  return `Shelf · ${count} series${upd ? ` · ${upd} new` : ''}`
 })
 
 function resolveProgressRating(item: ReadingProgress): ContentRating {
@@ -773,20 +686,6 @@ function buildRecentSubtitle(item: ReadingProgress): string {
   const chPart = `Ch. ${item.chapterNumber || '1'}`
   const pagePart = item.totalPages > 0 ? `p. ${item.page}/${item.totalPages}` : `p. ${item.page}`
   return `${chPart} · ${pagePart}`
-}
-
-function selectShelf(id: string) {
-  selectedShelfId.value = id
-  shelfPage.value = 1
-}
-
-function handleCreateShelf() {
-  const created = createShelf(newShelfName.value)
-  if (created) {
-    selectedShelfId.value = created.id
-    newShelfName.value = ''
-    showNewShelfForm.value = false
-  }
 }
 
 function buildShelfSubtitle(entry: LibraryEntry): string {
@@ -800,19 +699,6 @@ function buildShelfSubtitle(entry: LibraryEntry): string {
     return `${entry.lastKnownChapter} chapters · ${cachedLabel}`
   }
   return cachedLabel
-}
-
-function statusShortBadge(status: LibraryStatus): string {
-  switch (status) {
-    case 'reading':
-      return 'Reading'
-    case 'plan_to_read':
-      return 'Planned'
-    case 'completed':
-      return 'Done'
-    case 'on_hold':
-      return 'Hold'
-  }
 }
 
 const groupedUpdates = computed(() => {
@@ -831,32 +717,52 @@ const groupedUpdates = computed(() => {
 })
 
 async function loadUpdates(force = false) {
-  if (!readMangaIds.value.length) {
-    libraryState.value.readFeeds = {}
+  if (!shelfMangaIds.value.length) {
+    libraryState.value.updatesRequestId += 1
+    libraryState.value.uncheckedCount = 0
+    libraryState.value.shelfFeeds = {}
     libraryState.value.loadedUpdatesKey = currentUpdatesKey.value
     loadingUpdates.value = false
     updatesError.value = ''
     return
   }
-  if (!force && libraryState.value.loadedUpdatesKey === currentUpdatesKey.value && Object.keys(libraryState.value.readFeeds).length) {
+  if (!force && libraryState.value.loadedUpdatesKey === currentUpdatesKey.value && Object.keys(libraryState.value.shelfFeeds).length) {
+    libraryState.value.updatesRequestId += 1
     return
   }
 
   loadingUpdates.value = true
   updatesError.value = ''
   const reqKey = currentUpdatesKey.value
+  // Shared across page instances so a slow, superseded check can't overwrite a newer one
+  const requestId = ++libraryState.value.updatesRequestId
+  const isCurrent = () => libraryState.value.updatesRequestId === requestId
   try {
-    const feeds = await fetchReadMangaFeeds({
-      mangaIds: readMangaIds.value,
+    const mangaIds = [...shelfMangaIds.value]
+    const request = {
+      byPublishDateIds: byPublishDateIds.value,
+      isStale: () => !isCurrent(),
       translatedLanguage: settings.value.chapterLanguage,
       perMangaLimit: 100,
-    })
-    libraryState.value.readFeeds = feeds
-    libraryState.value.loadedUpdatesKey = reqKey
+    }
+    const feeds = await fetchShelfFeeds({ ...request, mangaIds })
+    const failedIds = mangaIds.filter((id) => !feeds[id])
+    if (failedIds.length && isCurrent()) {
+      await new Promise((resolve) => setTimeout(resolve, 2000))
+      Object.assign(feeds, await fetchShelfFeeds({ ...request, mangaIds: failedIds }))
+    }
+    if (!isCurrent()) return
+
+    const uncheckedCount = mangaIds.filter((id) => !feeds[id]).length
+    libraryState.value.uncheckedCount = uncheckedCount
+    // An incomplete check isn't cached, so the next visit tries again
+    libraryState.value.loadedUpdatesKey = uncheckedCount ? '' : reqKey
+    if (uncheckedCount === mangaIds.length) throw new Error('Unable to load latest updates.')
+    libraryState.value.shelfFeeds = feeds
   } catch (err: any) {
-    updatesError.value = err?.message || 'Unable to load latest updates.'
+    if (isCurrent()) updatesError.value = err?.message || 'Unable to load latest updates.'
   } finally {
-    loadingUpdates.value = false
+    if (isCurrent()) loadingUpdates.value = false
   }
 }
 

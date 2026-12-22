@@ -624,6 +624,7 @@ export function useMangaDex() {
       translatedLanguage?: string
       limit?: number
       offset?: number
+      orderBy?: 'chapter' | 'publishAt'
       orderDir?: 'asc' | 'desc'
       contentRatings?: ContentRating[]
       skipDeviceCache?: boolean
@@ -633,7 +634,7 @@ export function useMangaDex() {
     params.set('limit', String(opts?.limit ?? 100))
     params.set('offset', String(opts?.offset ?? 0))
     params.append('includes[]', 'scanlation_group')
-    params.set('order[chapter]', opts?.orderDir || 'desc')
+    params.set(`order[${opts?.orderBy ?? 'chapter'}]`, opts?.orderDir || 'desc')
     if (opts?.translatedLanguage) {
       params.append('translatedLanguage[]', opts.translatedLanguage)
     }
@@ -712,13 +713,28 @@ export function useMangaDex() {
     }
   }
 
-  async function fetchReadMangaFeeds(opts: {
+  async function fetchShelfFeeds(opts: {
     mangaIds: string[]
+    // Series with no numbered baseline: new chapters are found by date, so fetch the latest published
+    byPublishDateIds?: Set<string>
+    isStale?: () => boolean
     translatedLanguage?: string
     perMangaLimit?: number
   }): Promise<Record<string, { chapters: NormalizedChapter[]; total: number; manga?: NormalizedManga }>> {
-    const targets = Array.from(new Set(opts.mangaIds.filter(Boolean))).slice(0, 24)
+    const targets = Array.from(new Set(opts.mangaIds.filter(Boolean)))
     if (!targets.length) return {}
+
+    // Larger shelves load in spaced batches to stay under MangaDex rate limits
+    const batchSize = 24
+    if (targets.length > batchSize) {
+      const merged: Awaited<ReturnType<typeof fetchShelfFeeds>> = {}
+      for (let i = 0; i < targets.length; i += batchSize) {
+        if (i > 0) await new Promise((resolve) => setTimeout(resolve, 1000))
+        if (opts.isStale?.()) break
+        Object.assign(merged, await fetchShelfFeeds({ ...opts, mangaIds: targets.slice(i, i + batchSize) }))
+      }
+      return merged
+    }
 
     const allRatings: ContentRating[] = ['safe', 'suggestive', 'erotica', 'pornographic']
     const lang = opts.translatedLanguage || 'en'
@@ -730,6 +746,7 @@ export function useMangaDex() {
           fetchMangaFeed(mid, {
             translatedLanguage: lang,
             limit,
+            orderBy: opts.byPublishDateIds?.has(mid) ? 'publishAt' : 'chapter',
             orderDir: 'desc',
             contentRatings: allRatings,
             skipDeviceCache: true,
@@ -866,7 +883,7 @@ export function useMangaDex() {
     fetchMangaById,
     fetchMangaFeed,
     fetchLatestUpdates,
-    fetchReadMangaFeeds,
+    fetchShelfFeeds,
     fetchChapterById,
     fetchAtHomeServer,
     fetchSimilarManga,

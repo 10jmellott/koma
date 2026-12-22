@@ -128,7 +128,7 @@
         </div>
 
         <p v-else class="font-body text-body-sm text-on-surface-variant">
-          Read chapters or bookmark series to build your private genre profile on this device.
+          Read chapters or shelve series to build your private genre profile on this device.
         </p>
       </section>
 
@@ -160,7 +160,7 @@
             <span class="font-mono text-title-md text-on-surface tabular-nums">
               {{ insights.totalLibrarySeries }}
             </span>
-            <span class="font-body text-body-sm text-on-surface-variant">Saved series</span>
+            <span class="font-body text-body-sm text-on-surface-variant">On your shelf</span>
           </div>
         </div>
       </section>
