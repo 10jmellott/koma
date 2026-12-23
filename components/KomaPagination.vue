@@ -2,21 +2,21 @@
   <nav
     v-if="totalPages > 1 || total > 0"
     :aria-label="ariaLabel"
-    class="pt-gutter-xs flex items-center justify-between gap-gutter-sm"
+    class="pt-gutter-xs flex flex-col items-center gap-gutter-sm"
   >
-    <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+    <span class="font-mono text-mono-sm text-on-surface-variant tabular-nums text-center">
       {{ rangeLabel }}
     </span>
 
-    <div v-if="totalPages > 1" class="flex items-center gap-gutter-xs">
+    <div v-if="totalPages > 1" class="flex items-center justify-center gap-gutter-xs">
       <button
         type="button"
         aria-label="Previous page"
         :disabled="page <= 1"
-        class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-surface-container-low border border-outline-variant text-on-surface transition-all duration-state-change ease-state-change active:scale-95 disabled:opacity-40 disabled:pointer-events-none"
+        class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface-container-low border border-outline-variant text-on-surface transition-all duration-state-change ease-state-change active:scale-95 disabled:opacity-40 disabled:pointer-events-none"
         @click="$emit('update:page', page - 1)"
       >
-        <KomaIcon name="chevron_left" size-class="text-title-sm" />
+        <KomaIcon name="chevron_left" size-class="text-[18px]" />
       </button>
 
       <button
@@ -24,7 +24,7 @@
         :key="p"
         type="button"
         :aria-current="p === page ? 'page' : undefined"
-        class="inline-flex items-center justify-center w-8 h-8 rounded-full font-mono text-mono-sm tabular-nums transition-all duration-state-change ease-state-change active:scale-95"
+        class="inline-flex items-center justify-center w-10 h-10 rounded-full font-mono text-[15px] font-medium leading-none tabular-nums transition-all duration-state-change ease-state-change active:scale-95"
         :class="
           p === page
             ? 'bg-primary border border-primary text-on-primary'
@@ -39,10 +39,10 @@
         type="button"
         aria-label="Next page"
         :disabled="page >= totalPages"
-        class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-surface-container-low border border-outline-variant text-on-surface transition-all duration-state-change ease-state-change active:scale-95 disabled:opacity-40 disabled:pointer-events-none"
+        class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-surface-container-low border border-outline-variant text-on-surface transition-all duration-state-change ease-state-change active:scale-95 disabled:opacity-40 disabled:pointer-events-none"
         @click="$emit('update:page', page + 1)"
       >
-        <KomaIcon name="chevron_right" size-class="text-title-sm" />
+        <KomaIcon name="chevron_right" size-class="text-[18px]" />
       </button>
     </div>
   </nav>
@@ -80,9 +80,9 @@ const rangeLabel = computed(() => {
 })
 
 const visiblePages = computed(() => {
-  const maxButtons = 3
+  const maxButtons = 5
   const tp = totalPages.value
-  let start = Math.max(1, props.page - 1)
+  let start = Math.max(1, props.page - 2)
   const end = Math.min(tp, start + maxButtons - 1)
   if (end - start + 1 < maxButtons) {
     start = Math.max(1, end - maxButtons + 1)
