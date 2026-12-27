@@ -1,7 +1,8 @@
 <template>
   <div
-    class="relative overflow-hidden bg-surface-container shrink-0"
+    class="relative overflow-hidden bg-surface-container shrink-0 koma-no-callout"
     :class="containerClass"
+    @contextmenu.prevent
   >
     <div
       v-if="src && !loaded && !errored"
@@ -18,8 +19,9 @@
       :alt="alt"
       loading="lazy"
       decoding="async"
+      draggable="false"
       referrerpolicy="no-referrer"
-      class="w-full h-full object-cover transition-all duration-300 ease-surface-enter"
+      class="w-full h-full object-cover koma-protected-img transition-all duration-300 ease-surface-enter"
       :class="loaded ? 'opacity-100 scale-100' : 'opacity-0 scale-[1.03]'"
       @load="loaded = true"
       @error="handleImageError"

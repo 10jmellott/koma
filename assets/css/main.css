@@ -621,6 +621,34 @@
   }
 }
 
+/* Hide scrollbars in the reader view while keeping scrolling functional */
+html.reader-no-scrollbar,
+body.reader-no-scrollbar,
+.reader-no-scrollbar {
+  scrollbar-width: none;
+}
+
+html.reader-no-scrollbar::-webkit-scrollbar,
+body.reader-no-scrollbar::-webkit-scrollbar,
+.reader-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Disable long-press callouts, text/image selection, and drag ghosts */
+.koma-no-callout {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.koma-protected-img {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
 /* Custom thin scrollbars */
 .koma-scroll {
   overscroll-behavior-x: none;
