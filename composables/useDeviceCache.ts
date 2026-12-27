@@ -1,6 +1,7 @@
 import type { ComputedRef, Ref } from 'vue'
 
-export type DeviceCacheType = 'thumbnails' | 'chapters'
+export type DeviceCacheType = 'thumbnails' | 'chapters' | 'preloadedPages'
+export type PageImageQuality = 'data' | 'data-saver'
 
 export interface CacheBucketStat {
   type: DeviceCacheType
@@ -20,6 +21,7 @@ interface CacheBucketConfig {
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000
 const SIX_HOURS_MS = 6 * 60 * 60 * 1000
+const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000
 
 const CACHE_BUCKETS: Record<DeviceCacheType, CacheBucketConfig> = {
   thumbnails: {
@@ -36,11 +38,21 @@ const CACHE_BUCKETS: Record<DeviceCacheType, CacheBucketConfig> = {
     ttlLabel: 'Cached up to 6 hours',
     ttlMs: SIX_HOURS_MS,
   },
+  preloadedPages: {
+    type: 'preloadedPages',
+    cacheName: 'koma-cache-preloaded-pages-v1',
+    label: 'Preloaded Chapter Pages',
+    ttlLabel: 'Auto-cleared after 24h or 2 chapters ahead',
+    ttlMs: TWENTY_FOUR_HOURS_MS,
+  },
 }
 
-const BUCKET_ORDER: DeviceCacheType[] = ['thumbnails', 'chapters']
+const BUCKET_ORDER: DeviceCacheType[] = ['preloadedPages', 'thumbnails', 'chapters']
 const HEADER_CACHED_AT = 'X-Koma-Cached-At'
 const HEADER_BYTES = 'X-Koma-Bytes'
+const HEADER_MANGA_ID = 'X-Koma-Manga-Id'
+const HEADER_CHAPTER_ID = 'X-Koma-Chapter-Id'
+const HEADER_PAGE_COUNT = 'X-Koma-Page-Count'
 
 // Deduplicate simultaneous fetches for the same image cache key while still
 // returning a fresh object URL per caller so independent revocations are safe.
@@ -52,6 +64,14 @@ function isCacheAvailable(): boolean {
 
 function buildCacheKey(type: DeviceCacheType, rawKey: string): string {
   return `${window.location.origin}/__koma_cache__/${type}/${encodeURIComponent(rawKey)}`
+}
+
+function buildPreloadedPageKey(
+  chapterId: string,
+  quality: PageImageQuality,
+  pageIndex: number,
+): string {
+  return `${window.location.origin}/__koma_cache__/preloadedPages/${encodeURIComponent(chapterId)}/${quality}/${pageIndex}`
 }
 
 function buildEmptyStats(): CacheBucketStat[] {
@@ -141,6 +161,20 @@ export function useDeviceCache(): {
   totalBytes: ComputedRef<number>
   loadingStats: Ref<boolean>
   fetchCachedThumbnailUrl(url: string): Promise<{ url: string; fromCache: boolean; isBlob: boolean }>
+  getPreloadedPageBlobUrl(chapterId: string, quality: PageImageQuality, pageIndex: number): Promise<string | null>
+  hasPreloadedPage(chapterId: string, quality: PageImageQuality, pageIndex: number): Promise<boolean>
+  getPreloadedChapterPageCount(chapterId: string, quality: PageImageQuality): Promise<number | null>
+  putPreloadedPageBlob(opts: {
+    chapterId: string
+    mangaId: string | null
+    quality: PageImageQuality
+    pageIndex: number
+    totalPages: number
+    blob: Blob
+    contentType?: string
+  }): Promise<void>
+  deletePreloadedPage(chapterId: string, quality: PageImageQuality, pageIndex: number): Promise<void>
+  evictPreloadedChapters(opts: { mangaId: string; keepChapterIds: string[] }): Promise<number>
   getCachedJson<T>(key: string): Promise<T | null>
   setCachedJson(key: string, data: unknown): Promise<void>
   refreshStats(): Promise<CacheBucketStat[]>
@@ -280,6 +314,181 @@ export function useDeviceCache(): {
     }
   }
 
+  async function getPreloadedPageBlobUrl(
+    chapterId: string,
+    quality: PageImageQuality,
+    pageIndex: number,
+  ): Promise<string | null> {
+    if (!chapterId || pageIndex < 0 || !isCacheAvailable()) return null
+    const config = CACHE_BUCKETS.preloadedPages
+    const cacheKey = buildPreloadedPageKey(chapterId, quality, pageIndex)
+
+    try {
+      const cache = await window.caches.open(config.cacheName)
+      const cached = await cache.match(cacheKey)
+      if (!cached) return null
+
+      if (isResponseExpired(cached, config.ttlMs)) {
+        await cache.delete(cacheKey)
+        return null
+      }
+
+      const blob = await cached.blob()
+      if (blob.size === 0) {
+        await cache.delete(cacheKey)
+        return null
+      }
+
+      return URL.createObjectURL(blob)
+    } catch {
+      return null
+    }
+  }
+
+  async function hasPreloadedPage(
+    chapterId: string,
+    quality: PageImageQuality,
+    pageIndex: number,
+  ): Promise<boolean> {
+    if (!chapterId || pageIndex < 0 || !isCacheAvailable()) return false
+    const config = CACHE_BUCKETS.preloadedPages
+    const cacheKey = buildPreloadedPageKey(chapterId, quality, pageIndex)
+
+    try {
+      const cache = await window.caches.open(config.cacheName)
+      const cached = await cache.match(cacheKey)
+      if (!cached) return false
+      if (isResponseExpired(cached, config.ttlMs)) {
+        await cache.delete(cacheKey)
+        return false
+      }
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  async function getPreloadedChapterPageCount(
+    chapterId: string,
+    quality: PageImageQuality,
+  ): Promise<number | null> {
+    if (!chapterId || !isCacheAvailable()) return null
+    const config = CACHE_BUCKETS.preloadedPages
+
+    try {
+      const cache = await window.caches.open(config.cacheName)
+      const firstResp = await cache.match(buildPreloadedPageKey(chapterId, quality, 0))
+      if (!firstResp) return null
+      if (isResponseExpired(firstResp, config.ttlMs)) {
+        await cache.delete(buildPreloadedPageKey(chapterId, quality, 0))
+        return null
+      }
+
+      const totalPages = Number.parseInt(firstResp.headers.get(HEADER_PAGE_COUNT) || '0', 10)
+      if (!Number.isFinite(totalPages) || totalPages <= 0) return null
+
+      for (let i = 1; i < totalPages; i++) {
+        const key = buildPreloadedPageKey(chapterId, quality, i)
+        const resp = await cache.match(key)
+        if (!resp) return null
+        if (isResponseExpired(resp, config.ttlMs)) {
+          await cache.delete(key)
+          return null
+        }
+      }
+
+      return totalPages
+    } catch {
+      return null
+    }
+  }
+
+  async function putPreloadedPageBlob(opts: {
+    chapterId: string
+    mangaId: string | null
+    quality: PageImageQuality
+    pageIndex: number
+    totalPages: number
+    blob: Blob
+    contentType?: string
+  }): Promise<void> {
+    if (!opts.chapterId || opts.pageIndex < 0 || opts.blob.size === 0 || !isCacheAvailable()) return
+    const config = CACHE_BUCKETS.preloadedPages
+    const cacheKey = buildPreloadedPageKey(opts.chapterId, opts.quality, opts.pageIndex)
+
+    try {
+      const cache = await window.caches.open(config.cacheName)
+      const cacheResp = new Response(opts.blob, {
+        status: 200,
+        headers: {
+          'Content-Type': opts.blob.type || opts.contentType || 'image/jpeg',
+          [HEADER_CACHED_AT]: String(Date.now()),
+          [HEADER_BYTES]: String(opts.blob.size),
+          [HEADER_MANGA_ID]: opts.mangaId || '',
+          [HEADER_CHAPTER_ID]: opts.chapterId,
+          [HEADER_PAGE_COUNT]: String(Math.max(0, opts.totalPages)),
+        },
+      })
+      await cache.put(cacheKey, cacheResp)
+    } catch {
+      // Ignore quota errors so reading is never interrupted
+    }
+  }
+
+  async function deletePreloadedPage(
+    chapterId: string,
+    quality: PageImageQuality,
+    pageIndex: number,
+  ): Promise<void> {
+    if (!chapterId || pageIndex < 0 || !isCacheAvailable()) return
+    const config = CACHE_BUCKETS.preloadedPages
+    const cacheKey = buildPreloadedPageKey(chapterId, quality, pageIndex)
+    try {
+      const cache = await window.caches.open(config.cacheName)
+      await cache.delete(cacheKey)
+    } catch {
+      // Ignore deletion errors
+    }
+  }
+
+  async function evictPreloadedChapters(opts: {
+    mangaId: string
+    keepChapterIds: string[]
+  }): Promise<number> {
+    if (!isCacheAvailable()) return 0
+    const config = CACHE_BUCKETS.preloadedPages
+    const keepSet = new Set(opts.keepChapterIds.filter(Boolean))
+    let removed = 0
+
+    try {
+      const cache = await window.caches.open(config.cacheName)
+      const requests = await cache.keys()
+
+      for (const req of requests) {
+        const resp = await cache.match(req)
+        if (!resp) continue
+
+        if (isResponseExpired(resp, config.ttlMs)) {
+          await cache.delete(req)
+          removed += 1
+          continue
+        }
+
+        if (!opts.mangaId) continue
+        const cachedMangaId = resp.headers.get(HEADER_MANGA_ID)
+        const cachedChapterId = resp.headers.get(HEADER_CHAPTER_ID)
+        if (cachedMangaId === opts.mangaId && cachedChapterId && !keepSet.has(cachedChapterId)) {
+          await cache.delete(req)
+          removed += 1
+        }
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+
+    return removed
+  }
+
   async function refreshStats(): Promise<CacheBucketStat[]> {
     loadingStats.value = true
     try {
@@ -304,6 +513,13 @@ export function useDeviceCache(): {
       } catch {
         // Ignore deletion errors
       }
+      if (type === 'all' || type === 'preloadedPages') {
+        try {
+          localStorage.removeItem('koma_preload_visit_history_v1')
+        } catch {
+          // Ignore storage access errors
+        }
+      }
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('koma:cache-cleared', { detail: { type } }))
       }
@@ -316,6 +532,12 @@ export function useDeviceCache(): {
     totalBytes,
     loadingStats,
     fetchCachedThumbnailUrl,
+    getPreloadedPageBlobUrl,
+    hasPreloadedPage,
+    getPreloadedChapterPageCount,
+    putPreloadedPageBlob,
+    deletePreloadedPage,
+    evictPreloadedChapters,
     getCachedJson,
     setCachedJson,
     refreshStats,

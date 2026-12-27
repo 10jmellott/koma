@@ -4,8 +4,9 @@
     alt=""
     aria-hidden="true"
     decoding="async"
+    draggable="false"
     :class="sizeClass"
-    class="shrink-0 rounded-[7px] object-cover ring-1 ring-outline-variant/60 transition-transform duration-surface-enter ease-spring"
+    class="shrink-0 rounded-[7px] object-cover ring-1 ring-outline-variant/60 koma-protected-img transition-transform duration-surface-enter ease-spring"
   >
 </template>
 

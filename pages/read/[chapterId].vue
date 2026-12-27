@@ -1,6 +1,6 @@
 <template>
   <div
-    class="min-h-screen overflow-x-clip transition-colors duration-surface-enter ease-surface-enter select-none"
+    class="min-h-screen overflow-x-clip transition-colors duration-surface-enter ease-surface-enter select-none koma-no-callout"
     :class="canvasRootClass"
     :style="canvasBgStyle"
   >
@@ -115,13 +115,14 @@
         <!-- CONTINUOUS VERTICAL SCROLL MODE -->
         <div
           v-else-if="isVertical"
-          class="flex-1 flex flex-col px-0 transition-[padding-bottom,opacity] duration-surface-enter ease-surface-enter"
+          class="flex-1 flex flex-col px-0 koma-no-callout transition-[padding-bottom,opacity] duration-surface-enter ease-surface-enter"
           :class="[
             settings.verticalPageGap === 'seamless' ? 'gap-0 pt-0' : 'gap-gutter-xs pt-gutter-xs',
             chapterLoaderVisible ? 'opacity-0' : 'opacity-100',
           ]"
           :style="verticalContainerStyle"
           @click="toggleHud"
+          @contextmenu.prevent
         >
           <div
             v-for="(_, idx) in pageUrls"
@@ -137,8 +138,9 @@
               :alt="`${headerTitle} Page ${idx + 1}`"
               :loading="shouldLoadEagerly(idx) ? 'eager' : 'lazy'"
               decoding="async"
+              draggable="false"
               referrerpolicy="no-referrer"
-              class="block transition-all duration-surface-enter"
+              class="block koma-protected-img transition-all duration-surface-enter"
               :class="[
                 pageFitImgClass,
                 loadedPages.has(idx) ? 'opacity-100' : 'opacity-0',
@@ -207,8 +209,9 @@
         <!-- PAGED MODE (RTL / LTR + Optional Double-Page Spread) -->
         <div
           v-else
-          class="flex-1 flex flex-col justify-center px-0 py-0 relative"
+          class="flex-1 flex flex-col justify-center px-0 py-0 relative koma-no-callout"
           @click="toggleHud"
+          @contextmenu.prevent
           @touchstart.passive="onTouchStart"
           @touchend.passive="onTouchEnd"
         >
@@ -224,8 +227,9 @@
                   :src="resolvedPageUrls[idx]"
                   :alt="`${headerTitle} Page ${idx + 1}`"
                   decoding="async"
+                  draggable="false"
                   referrerpolicy="no-referrer"
-                  class="block transition-all duration-surface-enter ease-surface-enter"
+                  class="block koma-protected-img transition-all duration-surface-enter ease-surface-enter"
                   :class="[
                     pageFitImgClass,
                     loadedPages.has(idx) ? 'opacity-100' : 'opacity-0',
@@ -276,7 +280,7 @@
             <section
               id="reader-settings-sheet"
               aria-labelledby="reader-settings-heading"
-              class="pointer-events-auto rounded-lg border p-gutter-md flex flex-col gap-gutter-md shadow-lg max-h-[calc(100dvh-160px)] overflow-y-auto"
+              class="pointer-events-auto rounded-lg border p-gutter-md flex flex-col gap-gutter-md shadow-lg max-h-[calc(100dvh-160px)] overflow-y-auto reader-no-scrollbar"
               :class="hudSurfaceClass"
               @click.stop
             >
@@ -541,6 +545,7 @@
 
 <script setup lang="ts">
 import { onBeforeRouteLeave } from 'vue-router'
+import type { PageImageQuality } from '~/composables/useDeviceCache'
 import type { ChapterScrollState } from '~/composables/useKomaLibrary'
 import type { NormalizedChapter, NormalizedManga } from '~/types/mangadex'
 
@@ -561,11 +566,20 @@ const {
   getOfflineChapterPages,
   enqueueChapterDownload,
 } = useOfflineDownloads()
+const {
+  getPreloadedPageBlobUrl,
+  hasPreloadedPage,
+  getPreloadedChapterPageCount,
+  putPreloadedPageBlob,
+  deletePreloadedPage,
+  evictPreloadedChapters,
+} = useDeviceCache()
 const { fetchChapterById, fetchMangaById, fetchMangaFeed, fetchAtHomeServer } = useMangaDex()
 
 const chapter = ref<NormalizedChapter | null>(null)
 const manga = ref<NormalizedManga | null>(null)
 const siblingChapters = ref<NormalizedChapter[]>([])
+const siblingChaptersMangaId = ref<string | null>(null)
 const pageUrls = ref<string[]>([])
 const resolvedPageUrls = ref<string[]>([])
 const rawAtHome = ref<{ pages: string[]; dataSaverPages: string[] } | null>(null)
@@ -759,6 +773,10 @@ let lastScrollSaveAt = 0
 function shouldLoadEagerly(idx: number): boolean {
   if (idx <= 1) return true
   if (pendingRestore.value && idx <= pendingRestore.value.anchorPageIndex + 1) {
+    return true
+  }
+  const curIdx = currentPage.value - 1
+  if (idx >= curIdx - 1 && idx <= curIdx + 2) {
     return true
   }
   return false
@@ -1203,13 +1221,38 @@ function cycleDoubleSpread() {
   updateSetting('doublePageSpread', next)
 }
 
-function toggleDataSaver() {
+async function toggleDataSaver() {
   const next = !settings.value.dataSaver
   updateSetting('dataSaver', next)
-  if (!isOfflineMode.value && rawAtHome.value) {
-    loadSessionId += 1
-    resolvingIndices.clear()
-    revokeBlobs()
+  if (isOfflineMode.value || !pageUrls.value.length) return
+
+  const session = ++loadSessionId
+  resetChapterLoadingState()
+  cancelNextChapterPreload()
+  revokeBlobs()
+
+  const targetChapterId = chapterId.value
+  const quality: PageImageQuality = next ? 'data-saver' : 'data'
+
+  if (!rawAtHome.value) {
+    const preloadedCount = await getPreloadedChapterPageCount(targetChapterId, quality)
+    if (session !== loadSessionId) return
+    if (preloadedCount && preloadedCount > 0) {
+      pageUrls.value = Array.from(
+        { length: preloadedCount },
+        (_, i) => `preloaded://${targetChapterId}/${quality}/${i}`,
+      )
+      resolvedPageUrls.value = Array(preloadedCount).fill('')
+      loadedPages.value = new Set()
+      failedPages.value = new Set()
+      pumpCurrentChapterLoader()
+      return
+    }
+    const hydrated = await ensureAtHomeUrlsLoaded(session, targetChapterId)
+    if (!hydrated || session !== loadSessionId) return
+  }
+
+  if (rawAtHome.value) {
     const nextPages = next && rawAtHome.value.dataSaverPages.length
       ? rawAtHome.value.dataSaverPages
       : rawAtHome.value.pages
@@ -1217,7 +1260,7 @@ function toggleDataSaver() {
     resolvedPageUrls.value = Array(nextPages.length).fill('')
     loadedPages.value = new Set()
     failedPages.value = new Set()
-    hydratePagesForCurrentPosition()
+    pumpCurrentChapterLoader()
   }
 }
 
@@ -1288,7 +1331,9 @@ function retryPage(idx: number) {
     nextResolved[idx] = ''
     resolvedPageUrls.value = nextResolved
     resolvingIndices.delete(idx)
-    void ensurePageResolved(idx)
+    void deletePreloadedPage(chapterId.value, currentQuality.value, idx).finally(() => {
+      void ensurePageResolved(idx, { priority: 'high', bypassCache: true })
+    })
   }
 }
 
@@ -1306,54 +1351,237 @@ async function downloadCurrentChapter() {
   })
 }
 
-// Progressive page loading. Pages are held in memory for the open chapter only:
-// 'no-store' keeps these large images out of the browser's HTTP cache too.
-let loadSessionId = 0
-const resolvingIndices = new Set<number>()
+// Priority page loading & bounded preload caching:
+// - 'no-store' keeps large page images out of the unmanaged HTTP cache.
+// - When preloadPages is ON, pages are cached in Cache Storage (24h max TTL)
+//   and evicted as soon as the user views the "next-next" chapter (2 ahead).
+// - Priority order: visible/restore pages -> next 4 pages -> rest of current chapter -> next chapter.
+const PRIORITY_AHEAD_COUNT = 4
+const CURRENT_CHAPTER_CONCURRENCY = 3
+const NEXT_CHAPTER_CONCURRENCY = 2
+const PRELOAD_HISTORY_KEY = 'koma_preload_visit_history_v1'
 
-async function fetchPageBlobUrl(url: string): Promise<string> {
-  const resp = await fetch(url, { cache: 'no-store', referrerPolicy: 'no-referrer' })
+const currentQuality = computed<PageImageQuality>(() =>
+  settings.value.dataSaver ? 'data-saver' : 'data',
+)
+
+let loadSessionId = 0
+let activeCurrentWorkers = 0
+let chapterAbortController: AbortController | null = null
+let inflightAtHomeFetch: Promise<boolean> | null = null
+const resolvingIndices = new Set<number>()
+const visibleIntersectingIndices = new Set<number>()
+
+let nextPreloadSessionId = 0
+let nextPreloadAbortController: AbortController | null = null
+let nextPreloadActiveKey: string | null = null
+let nextPreloadCompletedKey: string | null = null
+
+const isCurrentChapterPagesSettled = computed(() => {
+  const total = pageUrls.value.length
+  if (!total) return false
+  if (isOfflineMode.value) return true
+  for (let i = 0; i < total; i++) {
+    if (!resolvedPageUrls.value[i] && !failedPages.value.has(i)) return false
+  }
+  return true
+})
+
+function resetChapterLoadingState() {
+  chapterAbortController?.abort()
+  chapterAbortController = typeof AbortController !== 'undefined' ? new AbortController() : null
+  inflightAtHomeFetch = null
+  resolvingIndices.clear()
+  visibleIntersectingIndices.clear()
+  activeCurrentWorkers = 0
+}
+
+function cancelNextChapterPreload() {
+  nextPreloadSessionId += 1
+  nextPreloadAbortController?.abort()
+  nextPreloadAbortController = null
+  nextPreloadActiveKey = null
+}
+
+function recordMangaChapterVisit(mid: string, cid: string): string[] {
+  if (!import.meta.client || !mid || !cid) return [cid].filter(Boolean)
+  try {
+    const raw = localStorage.getItem(PRELOAD_HISTORY_KEY)
+    const map: Record<string, string[]> = raw ? JSON.parse(raw) : {}
+    const list = Array.isArray(map[mid]) ? map[mid].filter((id) => id !== cid) : []
+    list.push(cid)
+    const trimmed = list.slice(-2)
+    map[mid] = trimmed
+    localStorage.setItem(PRELOAD_HISTORY_KEY, JSON.stringify(map))
+    return trimmed
+  } catch {
+    return [cid]
+  }
+}
+
+function evictStalePreloadedForCurrentChapter() {
+  if (!import.meta.client) return
+  const mid = mangaId.value
+  const cid = chapterId.value
+  if (!mid || !cid) return
+
+  const recentWindow = recordMangaChapterVisit(mid, cid)
+  const hasMatchingSiblings =
+    siblingChaptersMangaId.value === mid && currentSiblingIdx.value >= 0
+
+  const keepChapterIds = hasMatchingSiblings
+    ? [prevChapter.value?.id, cid, nextChapter.value?.id].filter((id): id is string => Boolean(id))
+    : recentWindow
+
+  void evictPreloadedChapters({
+    mangaId: mid,
+    keepChapterIds,
+  })
+}
+
+async function fetchPageBlob(
+  url: string,
+  options?: { priority?: 'high' | 'low' | 'auto'; signal?: AbortSignal },
+): Promise<{ blob: Blob; contentType: string }> {
+  const init: RequestInit & { priority?: 'high' | 'low' | 'auto' } = {
+    cache: 'no-store',
+    referrerPolicy: 'no-referrer',
+    signal: options?.signal,
+  }
+  if (options?.priority) {
+    init.priority = options.priority
+  }
+  const resp = await fetch(url, init)
   if (!resp.ok) throw new Error(`Failed to fetch page (${resp.status})`)
   const blob = await resp.blob()
   if (blob.size === 0) throw new Error('Empty page image')
-  return URL.createObjectURL(blob)
+  return {
+    blob,
+    contentType: blob.type || resp.headers.get('Content-Type') || 'image/jpeg',
+  }
 }
 
-async function ensurePageResolved(idx: number): Promise<string | null> {
+async function ensureAtHomeUrlsLoaded(session: number, targetChapterId: string): Promise<boolean> {
+  if (rawAtHome.value) return true
+  if (inflightAtHomeFetch) return inflightAtHomeFetch
+
+  inflightAtHomeFetch = (async () => {
+    try {
+      const atHome = await fetchAtHomeServer(targetChapterId)
+      if (session !== loadSessionId) return false
+      rawAtHome.value = { pages: atHome.pages, dataSaverPages: atHome.dataSaverPages }
+      const rawPages =
+        settings.value.dataSaver && atHome.dataSaverPages.length
+          ? atHome.dataSaverPages
+          : atHome.pages
+      if (rawPages.length) {
+        pageUrls.value = rawPages
+        if (resolvedPageUrls.value.length !== rawPages.length) {
+          const resized = Array(rawPages.length).fill('')
+          for (let i = 0; i < Math.min(rawPages.length, resolvedPageUrls.value.length); i++) {
+            resized[i] = resolvedPageUrls.value[i]
+          }
+          resolvedPageUrls.value = resized
+        }
+      }
+      return true
+    } catch {
+      return false
+    } finally {
+      inflightAtHomeFetch = null
+    }
+  })()
+
+  return inflightAtHomeFetch
+}
+
+function setResolvedPageBlob(idx: number, blobUrl: string) {
+  blobUrlsToRevoke.value.push(blobUrl)
+  const next = resolvedPageUrls.value.slice()
+  next[idx] = blobUrl
+  resolvedPageUrls.value = next
+  if (failedPages.value.has(idx)) {
+    const nextFailed = new Set(failedPages.value)
+    nextFailed.delete(idx)
+    failedPages.value = nextFailed
+  }
+}
+
+function warmDecodedImage(url: string) {
+  if (!import.meta.client || !url) return
+  const img = new Image()
+  img.referrerPolicy = 'no-referrer'
+  img.src = url
+}
+
+async function ensurePageResolved(
+  idx: number,
+  options?: { priority?: 'high' | 'auto' | 'low'; bypassCache?: boolean },
+): Promise<string | null> {
   if (!import.meta.client) return null
   if (idx < 0 || idx >= pageUrls.value.length) return null
   if (isOfflineMode.value) return resolvedPageUrls.value[idx] || pageUrls.value[idx] || null
   if (resolvedPageUrls.value[idx]) return resolvedPageUrls.value[idx]
   if (resolvingIndices.has(idx)) return null
 
-  const rawUrl = pageUrls.value[idx]
-  if (!rawUrl) return null
-
   const session = loadSessionId
+  const targetChapterId = chapterId.value
+  const quality = currentQuality.value
+  const totalPages = pageUrls.value.length
+  const signal = chapterAbortController?.signal
+
   resolvingIndices.add(idx)
   try {
-    // One automatic retry covers transient failures before showing the retry UI
-    const blobUrl = await fetchPageBlobUrl(rawUrl).catch(() => {
-      if (session !== loadSessionId) throw new Error('Chapter changed')
-      return fetchPageBlobUrl(rawUrl)
+    // 1. Check bounded preload cache first unless explicitly retrying
+    if (!options?.bypassCache) {
+      const cachedBlobUrl = await getPreloadedPageBlobUrl(targetChapterId, quality, idx)
+      if (cachedBlobUrl) {
+        if (session !== loadSessionId) {
+          URL.revokeObjectURL(cachedBlobUrl)
+          return null
+        }
+        setResolvedPageBlob(idx, cachedBlobUrl)
+        return cachedBlobUrl
+      }
+    }
+
+    // 2. Ensure real At-Home URLs exist (e.g. if chapter opened from cache and cache was cleared)
+    let rawUrl = pageUrls.value[idx]
+    if (!rawUrl || rawUrl.startsWith('preloaded://')) {
+      const hydrated = await ensureAtHomeUrlsLoaded(session, targetChapterId)
+      if (!hydrated || session !== loadSessionId) return null
+      rawUrl = pageUrls.value[idx]
+    }
+    if (!rawUrl || rawUrl.startsWith('preloaded://')) return null
+
+    // 3. Fetch from network with one automatic retry before showing retry UI
+    const fetched = await fetchPageBlob(rawUrl, { priority: options?.priority, signal }).catch((err) => {
+      if (session !== loadSessionId || err?.name === 'AbortError') throw err
+      return fetchPageBlob(rawUrl, { priority: options?.priority, signal })
     })
-    if (session !== loadSessionId) {
-      URL.revokeObjectURL(blobUrl)
-      return null
+
+    if (session !== loadSessionId) return null
+
+    if (settings.value.preloadPages) {
+      void putPreloadedPageBlob({
+        chapterId: targetChapterId,
+        mangaId: mangaId.value,
+        quality,
+        pageIndex: idx,
+        totalPages,
+        blob: fetched.blob,
+        contentType: fetched.contentType,
+      })
     }
-    blobUrlsToRevoke.value.push(blobUrl)
-    const next = resolvedPageUrls.value.slice()
-    next[idx] = blobUrl
-    resolvedPageUrls.value = next
-    if (failedPages.value.has(idx)) {
-      const nextFailed = new Set(failedPages.value)
-      nextFailed.delete(idx)
-      failedPages.value = nextFailed
-    }
+
+    const blobUrl = URL.createObjectURL(fetched.blob)
+    setResolvedPageBlob(idx, blobUrl)
     return blobUrl
-  } catch {
-    // Don't fall back to the raw URL: an <img> request would go through the HTTP cache
-    if (session === loadSessionId) onPageError(idx)
+  } catch (err: any) {
+    // Don't fall back to raw URL: an <img> request would go through the browser's HTTP cache
+    if (session === loadSessionId && err?.name !== 'AbortError') {
+      onPageError(idx)
+    }
     return null
   } finally {
     if (session === loadSessionId) {
@@ -1362,72 +1590,219 @@ async function ensurePageResolved(idx: number): Promise<string | null> {
   }
 }
 
-async function resolvePagesBatch(indices: number[], concurrency = 4) {
-  if (!import.meta.client || isOfflineMode.value) return
-  const session = loadSessionId
-  const queue = Array.from(new Set(indices)).filter(
-    (idx) =>
-      idx >= 0 &&
-      idx < pageUrls.value.length &&
-      !resolvedPageUrls.value[idx] &&
-      !resolvingIndices.has(idx),
-  )
-  if (!queue.length) return
+function pickNextPageTask(): { idx: number; priority: 'high' | 'auto' | 'low' } | null {
+  const total = pageUrls.value.length
+  if (!total || isOfflineMode.value) return null
 
-  let cursor = 0
-  const workers = Array.from({ length: Math.min(concurrency, queue.length) }, async () => {
-    while (cursor < queue.length && session === loadSessionId) {
-      const idx = queue[cursor++]
-      await ensurePageResolved(idx)
-    }
-  })
-  await Promise.all(workers)
-}
+  const isPending = (idx: number) =>
+    idx >= 0 &&
+    idx < total &&
+    !resolvedPageUrls.value[idx] &&
+    !resolvingIndices.has(idx) &&
+    !failedPages.value.has(idx)
 
-function hydratePagesForCurrentPosition() {
-  if (!import.meta.client || isOfflineMode.value || !pageUrls.value.length) return
-
+  // Tier 1: Currently visible / restore-critical pages
   if (isVertical.value) {
     if (pendingRestore.value) {
-      const anchor = Math.max(0, Math.min(pageUrls.value.length - 1, pendingRestore.value.anchorPageIndex))
-      const targetIndices: number[] = []
-      // Resolve anchor and all preceding pages so exact layout heights settle quickly
-      for (let i = 0; i <= Math.min(pageUrls.value.length - 1, anchor + 2); i++) {
-        targetIndices.push(i)
+      const anchor = Math.max(0, Math.min(total - 1, pendingRestore.value.anchorPageIndex))
+      if (isPending(anchor)) return { idx: anchor, priority: 'high' }
+      for (let i = 0; i <= Math.min(total - 1, anchor + 1); i++) {
+        if (isPending(i)) return { idx: i, priority: 'high' }
       }
-      void resolvePagesBatch(targetIndices, 5)
     } else {
-      const start = Math.max(0, currentPage.value - 2)
-      const end = Math.min(pageUrls.value.length - 1, Math.max(4, currentPage.value + 3))
-      const targetIndices: number[] = []
-      for (let i = start; i <= end; i++) targetIndices.push(i)
-      void resolvePagesBatch(targetIndices, 4)
+      const curIdx = Math.max(0, Math.min(total - 1, currentPage.value - 1))
+      if (isPending(curIdx)) return { idx: curIdx, priority: 'high' }
+      for (const idx of Array.from(visibleIntersectingIndices).sort((a, b) => a - b)) {
+        if (isPending(idx)) return { idx, priority: 'high' }
+      }
     }
+  } else {
+    for (const idx of displayedPagedIndices.value) {
+      if (isPending(idx)) return { idx, priority: 'high' }
+    }
+  }
+
+  // Tier 2: Next few pages immediately ahead of the current reading position
+  const anchorIdx = isVertical.value
+    ? Math.max(0, Math.min(total - 1, pendingRestore.value?.anchorPageIndex ?? currentPage.value - 1))
+    : (displayedPagedIndices.value[displayedPagedIndices.value.length - 1] ?? Math.max(0, currentPage.value - 1))
+
+  if (settings.value.preloadPages || isVertical.value) {
+    const aheadCount = settings.value.preloadPages ? PRIORITY_AHEAD_COUNT : 2
+    const aheadEnd = Math.min(total - 1, anchorIdx + aheadCount)
+    for (let i = anchorIdx + 1; i <= aheadEnd; i++) {
+      if (isPending(i)) return { idx: i, priority: 'auto' }
+    }
+    if (isVertical.value && isPending(anchorIdx - 1)) {
+      return { idx: anchorIdx - 1, priority: 'auto' }
+    }
+  }
+
+  // Tier 3: Preload all remaining pages of the current chapter when enabled
+  if (settings.value.preloadPages) {
+    for (let i = anchorIdx + PRIORITY_AHEAD_COUNT + 1; i < total; i++) {
+      if (isPending(i)) return { idx: i, priority: 'low' }
+    }
+    for (let i = anchorIdx - 1; i >= 0; i--) {
+      if (isPending(i)) return { idx: i, priority: 'low' }
+    }
+  }
+
+  return null
+}
+
+function pumpCurrentChapterLoader() {
+  if (!import.meta.client || isOfflineMode.value || !pageUrls.value.length) {
+    maybePreloadNextChapter()
     return
   }
 
-  // Paged mode: immediately resolve visible pages, then load + warm next 3 pages
-  const visible = displayedPagedIndices.value
-  for (const idx of visible) {
-    void ensurePageResolved(idx)
-  }
-  if (settings.value.preloadPages) {
-    const lastVisible = visible[visible.length - 1] ?? Math.max(0, currentPage.value - 1)
-    const upcoming: number[] = []
-    for (let i = lastVisible + 1; i < Math.min(pageUrls.value.length, lastVisible + 4); i++) {
-      upcoming.push(i)
-    }
-    void resolvePagesBatch(upcoming, 3).then(() => {
-      for (const idx of upcoming) {
-        const url = resolvedPageUrls.value[idx]
-        if (url) {
-          const img = new Image()
-          img.referrerPolicy = 'no-referrer'
-          img.src = url
-        }
+  const session = loadSessionId
+  while (activeCurrentWorkers < CURRENT_CHAPTER_CONCURRENCY) {
+    const task = pickNextPageTask()
+    if (!task) {
+      if (activeCurrentWorkers === 0) {
+        maybePreloadNextChapter()
       }
-    })
+      break
+    }
+
+    activeCurrentWorkers += 1
+    const isPagedPriorityAhead = !isVertical.value && task.priority === 'auto'
+    void ensurePageResolved(task.idx, { priority: task.priority })
+      .then((blobUrl) => {
+        if (session === loadSessionId && isPagedPriorityAhead && blobUrl) {
+          warmDecodedImage(blobUrl)
+        }
+      })
+      .finally(() => {
+        if (session !== loadSessionId) return
+        activeCurrentWorkers = Math.max(0, activeCurrentWorkers - 1)
+        pumpCurrentChapterLoader()
+      })
   }
+}
+
+function hydratePagesForCurrentPosition() {
+  pumpCurrentChapterLoader()
+}
+
+function maybePreloadNextChapter() {
+  if (!import.meta.client) return
+  if (!settings.value.preloadPages) return
+  if (loading.value || errorMsg.value || chapter.value?.externalUrl) return
+  if (!chapterRevealed.value || !isCurrentChapterPagesSettled.value) return
+
+  const mid = mangaId.value
+  const nextCh = nextChapter.value
+  if (!mid || !nextCh || nextCh.externalUrl || nextCh.pages <= 0) return
+  if (siblingChaptersMangaId.value !== mid) return
+  if (isChapterCached(nextCh.id)) return
+
+  const quality = currentQuality.value
+  const preloadKey = `${nextCh.id}:${quality}`
+  if (nextPreloadActiveKey === preloadKey || nextPreloadCompletedKey === preloadKey) return
+
+  cancelNextChapterPreload()
+  const preloadSession = nextPreloadSessionId
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null
+  nextPreloadAbortController = controller
+  nextPreloadActiveKey = preloadKey
+
+  void (async () => {
+    try {
+      // Skip network calls if next chapter is already completely cached
+      const cachedCount = await getPreloadedChapterPageCount(nextCh.id, quality)
+      if (preloadSession !== nextPreloadSessionId || controller?.signal.aborted) return
+      if (cachedCount && cachedCount > 0) {
+        nextPreloadCompletedKey = preloadKey
+        return
+      }
+
+      const atHome = await fetchAtHomeServer(nextCh.id)
+      if (preloadSession !== nextPreloadSessionId || controller?.signal.aborted) return
+
+      const urls =
+        quality === 'data-saver' && atHome.dataSaverPages.length
+          ? atHome.dataSaverPages
+          : atHome.pages
+      if (!urls.length) return
+
+      let cursor = 0
+      let completedCount = 0
+
+      const workers = Array.from(
+        { length: Math.min(NEXT_CHAPTER_CONCURRENCY, urls.length) },
+        async () => {
+          while (cursor < urls.length) {
+            if (
+              preloadSession !== nextPreloadSessionId ||
+              controller?.signal.aborted ||
+              !settings.value.preloadPages
+            ) {
+              return
+            }
+
+            const idx = cursor++
+            const alreadyCached = await hasPreloadedPage(nextCh.id, quality, idx)
+            if (alreadyCached) {
+              completedCount += 1
+              continue
+            }
+
+            try {
+              const fetched = await fetchPageBlob(urls[idx], {
+                priority: 'low',
+                signal: controller?.signal,
+              }).catch((err) => {
+                if (
+                  preloadSession !== nextPreloadSessionId ||
+                  controller?.signal.aborted ||
+                  err?.name === 'AbortError'
+                ) {
+                  throw err
+                }
+                return fetchPageBlob(urls[idx], {
+                  priority: 'low',
+                  signal: controller?.signal,
+                })
+              })
+
+              if (preloadSession !== nextPreloadSessionId || controller?.signal.aborted) return
+
+              await putPreloadedPageBlob({
+                chapterId: nextCh.id,
+                mangaId: mid,
+                quality,
+                pageIndex: idx,
+                totalPages: urls.length,
+                blob: fetched.blob,
+                contentType: fetched.contentType,
+              })
+              completedCount += 1
+            } catch {
+              // Ignore individual background preload failures; chapter load will fetch on demand
+            }
+          }
+        },
+      )
+
+      await Promise.all(workers)
+      if (
+        preloadSession === nextPreloadSessionId &&
+        !controller?.signal.aborted &&
+        completedCount >= urls.length
+      ) {
+        nextPreloadCompletedKey = preloadKey
+      }
+    } catch {
+      // Ignore background next-chapter preload errors
+    } finally {
+      if (nextPreloadActiveKey === preloadKey) {
+        nextPreloadActiveKey = null
+      }
+    }
+  })()
 }
 
 // Track reading progress locally
@@ -1477,6 +1852,21 @@ watch(displayedPagedIndices, () => {
   }
 })
 
+watch(
+  [isCurrentChapterPagesSettled, chapterRevealed, nextChapter, () => settings.value.preloadPages, currentQuality],
+  ([settled, revealed, _next, preloadEnabled]) => {
+    if (!preloadEnabled) {
+      cancelNextChapterPreload()
+      return
+    }
+    if (settled && revealed) {
+      maybePreloadNextChapter()
+    } else {
+      pumpCurrentChapterLoader()
+    }
+  },
+)
+
 // Vertical Scroll IntersectionObserver for progressive page loading
 let resolveObserver: IntersectionObserver | null = null
 const verticalRefs = new Map<number, HTMLElement>()
@@ -1492,27 +1882,31 @@ function setVerticalPageRef(el: HTMLElement | null, idx: number) {
       resolveObserver?.unobserve(existing)
       verticalRefs.delete(idx)
     }
+    visibleIntersectingIndices.delete(idx)
   }
 }
 
 function setupObserver() {
   if (!import.meta.client) return
   resolveObserver?.disconnect()
+  visibleIntersectingIndices.clear()
 
   resolveObserver = new IntersectionObserver(
     (entries) => {
       if (isOfflineMode.value) return
-      const toResolve: number[] = []
+      let sawIntersecting = false
       for (const e of entries) {
+        const idx = Number((e.target as HTMLElement).dataset.pageIndex)
+        if (Number.isNaN(idx)) continue
         if (e.isIntersecting) {
-          const idx = Number((e.target as HTMLElement).dataset.pageIndex)
-          if (!Number.isNaN(idx)) {
-            toResolve.push(idx, idx + 1, idx + 2)
-          }
+          visibleIntersectingIndices.add(idx)
+          sawIntersecting = true
+        } else {
+          visibleIntersectingIndices.delete(idx)
         }
       }
-      if (toResolve.length) {
-        void resolvePagesBatch(toResolve, 4)
+      if (sawIntersecting) {
+        pumpCurrentChapterLoader()
       }
     },
     { rootMargin: '1400px 0px', threshold: 0 },
@@ -1530,11 +1924,20 @@ function revokeBlobs() {
   blobUrlsToRevoke.value = []
 }
 
+function handleCacheCleared(event: Event) {
+  const detail = (event as CustomEvent<{ type?: string }>).detail
+  if (!detail?.type || detail.type === 'preloadedPages' || detail.type === 'all') {
+    nextPreloadCompletedKey = null
+  }
+}
+
 async function loadChapter(skipScrollRestore = false) {
   const session = ++loadSessionId
   cancelPendingRestore()
+  resetChapterLoadingState()
+  cancelNextChapterPreload()
   activeLoadedChapterId = null
-  resolvingIndices.clear()
+  rawAtHome.value = null
   revokeBlobs()
 
   loading.value = true
@@ -1570,22 +1973,38 @@ async function loadChapter(skipScrollRestore = false) {
       const ch = await fetchChapterById(targetChapterId)
       if (session !== loadSessionId) return
       chapter.value = ch
+      if (ch.mangaId && siblingChaptersMangaId.value && siblingChaptersMangaId.value !== ch.mangaId) {
+        siblingChapters.value = []
+        siblingChaptersMangaId.value = null
+      }
     } catch (err) {
       if (session !== loadSessionId) return
       if (!isOfflineMode.value) throw err
     }
 
-    // 3. If not offline, fetch At-Home server pages
+    // 3. If not offline, check complete preload cache first before hitting At-Home
     if (!isOfflineMode.value && !chapter.value?.externalUrl) {
-      const atHome = await fetchAtHomeServer(targetChapterId)
+      const quality = currentQuality.value
+      const preloadedCount = await getPreloadedChapterPageCount(targetChapterId, quality)
       if (session !== loadSessionId) return
-      rawAtHome.value = { pages: atHome.pages, dataSaverPages: atHome.dataSaverPages }
-      const rawPages =
-        settings.value.dataSaver && atHome.dataSaverPages.length
-          ? atHome.dataSaverPages
-          : atHome.pages
-      pageUrls.value = rawPages
-      resolvedPageUrls.value = Array(rawPages.length).fill('')
+
+      if (preloadedCount && preloadedCount > 0) {
+        pageUrls.value = Array.from(
+          { length: preloadedCount },
+          (_, i) => `preloaded://${targetChapterId}/${quality}/${i}`,
+        )
+        resolvedPageUrls.value = Array(preloadedCount).fill('')
+      } else {
+        const atHome = await fetchAtHomeServer(targetChapterId)
+        if (session !== loadSessionId) return
+        rawAtHome.value = { pages: atHome.pages, dataSaverPages: atHome.dataSaverPages }
+        const rawPages =
+          settings.value.dataSaver && atHome.dataSaverPages.length
+            ? atHome.dataSaverPages
+            : atHome.pages
+        pageUrls.value = rawPages
+        resolvedPageUrls.value = Array(rawPages.length).fill('')
+      }
     }
 
     // 4. Determine initial page & optional exact scroll restoration target
@@ -1613,10 +2032,13 @@ async function loadChapter(skipScrollRestore = false) {
       currentPage.value = 1
     }
 
-    // 5. Hydrate parent manga & sibling chapter list for prev/next chapter links
+    // 5. Hydrate parent manga & sibling chapter list for prev/next links, eviction & preloading
     if (chapter.value?.mangaId) {
       const mid = chapter.value.mangaId
       const lang = chapter.value.translatedLanguage || settings.value.chapterLanguage
+      if (siblingChaptersMangaId.value === mid && currentSiblingIdx.value >= 0) {
+        evictStalePreloadedForCurrentChapter()
+      }
       Promise.allSettled([
         fetchMangaById(mid).then((m) => {
           if (session !== loadSessionId) return
@@ -1627,18 +2049,25 @@ async function loadChapter(skipScrollRestore = false) {
           translatedLanguage: lang,
           limit: 100,
           orderDir: 'asc',
-        }).then((feed) => {
-          if (session !== loadSessionId) return
-          // Deduplicate by chapter number for clean prev/next traversal
-          const seen = new Set<string>()
-          siblingChapters.value = feed.chapters.filter((c) => {
-            if (c.externalUrl || c.pages <= 0) return false
-            const key = c.chapter || c.id
-            if (seen.has(key) && c.id !== targetChapterId) return false
-            seen.add(key)
-            return true
+        })
+          .then((feed) => {
+            if (session !== loadSessionId) return
+            // Deduplicate by chapter number for clean prev/next traversal
+            const seen = new Set<string>()
+            siblingChapters.value = feed.chapters.filter((c) => {
+              if (c.externalUrl || c.pages <= 0) return false
+              const key = c.chapter || c.id
+              if (seen.has(key) && c.id !== targetChapterId) return false
+              seen.add(key)
+              return true
+            })
+            siblingChaptersMangaId.value = mid
           })
-        }),
+          .finally(() => {
+            if (session !== loadSessionId) return
+            evictStalePreloadedForCurrentChapter()
+            maybePreloadNextChapter()
+          }),
       ])
     }
 
@@ -1764,6 +2193,7 @@ watch(isVertical, (val) => {
     flushScrollState()
     cancelPendingRestore()
     resolveObserver?.disconnect()
+    visibleIntersectingIndices.clear()
     hydratePagesForCurrentPosition()
   }
 })
@@ -1805,6 +2235,7 @@ onMounted(() => {
   window.addEventListener('wheel', handleUserScrollIntent, { passive: true })
   window.addEventListener('touchmove', handleUserScrollIntent, { passive: true })
   window.addEventListener('pagehide', handlePageHide)
+  window.addEventListener('koma:cache-cleared', handleCacheCleared)
   document.addEventListener('visibilitychange', handleVisibilityChange)
   void loadChapter(isNextChapterNav)
 })
@@ -1813,6 +2244,8 @@ onBeforeUnmount(() => {
   flushScrollState()
   loadSessionId += 1
   cancelPendingRestore()
+  resetChapterLoadingState()
+  cancelNextChapterPreload()
   if (progressRafId !== null && import.meta.client) {
     cancelAnimationFrame(progressRafId)
     progressRafId = null
@@ -1827,6 +2260,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('wheel', handleUserScrollIntent)
   window.removeEventListener('touchmove', handleUserScrollIntent)
   window.removeEventListener('pagehide', handlePageHide)
+  window.removeEventListener('koma:cache-cleared', handleCacheCleared)
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   hudResizeObserver?.disconnect()
   hudResizeObserver = null

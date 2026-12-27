@@ -328,14 +328,14 @@
           <div class="flex flex-col divide-y divide-outline-variant border-t border-outline-variant pt-gutter-sm">
             <div class="py-gutter-sm flex items-center justify-between gap-gutter-md">
               <div class="flex flex-col min-w-0">
-                <span class="font-label text-label-lg text-on-surface">Preload next 3 pages</span>
+                <span class="font-label text-label-lg text-on-surface">Preload chapter &amp; next chapter</span>
                 <span class="font-body text-body-sm text-on-surface-variant">
-                  Eliminate page-turn wait on slow links
+                  Preload all current pages first, then cache the next chapter ahead
                 </span>
               </div>
               <KomaSwitch
                 :model-value="settings.preloadPages"
-                label="Preload next 3 pages"
+                label="Preload chapter and next chapter"
                 @update:model-value="updateSetting('preloadPages', $event, 'Reader defaults · Updated')"
               />
             </div>
